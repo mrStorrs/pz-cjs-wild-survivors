@@ -1,0 +1,9 @@
+module ResidentProbe
+{
+    item OptionalItem
+    {
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Hammer,
+    }
+}
