@@ -95,3 +95,11 @@ Each resident keeps up to three food servings and three drink servings at home. 
 Unpacking replenishes whichever stock is lower. When both are equal, the outing count breaks the tie. A kitchen cupboard supplies two servings and another eligible cupboard supplies one, up to the storage limit. These supplies are recorded with the resident and leave world containers and player inventory untouched.
 
 After unpacking, the resident looks for a free adjacent tile in the same room to eat an apple or drink from a bottle. If there is no suitable tile, the supplies stay at home. Finishing the animation spends one serving. A threat, unloading the area or using Continue during the meal preserves the delivery and the unspent serving.
+
+## 13. Securing the home after a supply run
+
+On a successful return, the resident gets one opportunity to secure the ground-floor entrance room of their established home. Safehouses, the player’s last indoor sleeping building or bed building, and player-defined rooms or buildings are excluded. The resident closes an open, usable single exterior door if the player is clear of it, leaving the exit unlocked and unbarricaded.
+
+The resident looks for one exterior window in the entrance room, checking one direction per decision and up to four tiles in each of the four directions. After their meal, the resident resumes security work. At the window, they can draw an existing open curtain. A completed outing has a 25% chance to supply one plank for an eligible closed window. The resident adds it to the inside without consuming world loot. Existing barricades, sheet ropes, moved windows or curtains, and a window someone is climbing through all prevent work there. The resident rechecks the route to the exit before modifying the window.
+
+The job expires on its 24th decision or ends earlier if combat interrupts or the resident unloads. Each completed outing is recorded once, so Continue cannot replay it. The door, curtain, and plank are native world objects. Zombies can damage the plank.

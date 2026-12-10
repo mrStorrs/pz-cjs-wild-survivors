@@ -87,3 +87,10 @@ In the disposable WildAudit profile described above, compile `tests/ResidentMeal
 1. Start a fresh world. The probe compares two reachable cupboards with ample stock, low food and low drink. The probe positions an observer at home on the first two returns and checks the visible eating and drinking clips and the one-serving debit.
 2. On the third outing the probe saves during the meal, then introduces a zombie and checks that interruption leaves the delivery and both balances intact. Wait for `MEALPROBE SAVE PASS` and close the game.
 3. Copy the disposable profile’s `mods/default.txt` to its `Saves/Sandbox/<save>/mods.txt`. The scenario writes the save name to `Lua/meal-continue.txt`. Relaunch that profile in a fresh JVM. `MEALPROBE CONTINUE PASS` confirms the resident resumed idle with the recorded pre-debit balances.
+
+## Home-security save and Continue probe
+
+Compile `tests/SecurityGameProbe.java` into the separate WildAudit test JAR and load `tests/SecurityProbe.lua` as the only debug scenario in a fresh disposable profile.
+
+1. Launch the profile and wait for `WILDPROBE SAVE PASS`. The fixture invokes outing completion at a real entrance, checks protection for the player’s home, moved windows, existing defenses, and a vehicle blocking the sole exit, then verifies the unlocked exit, drawn curtain, and single plank. A native zombie thump must damage the plank. The `SECURITYPROBE native zombie damaged board` line reports the damage and per-decision CPU sample count, p95, and maximum in nanoseconds.
+2. Close the game and relaunch the same profile in a fresh JVM with both mods enabled for the saved world. Keep `Lua/security-continue.txt` so the scenario continues that save. `WILDPROBE CONTINUE PASS` confirms the curtain stayed drawn, the damaged plank retained its health, and restoring the resident did not start another job for the same outing.

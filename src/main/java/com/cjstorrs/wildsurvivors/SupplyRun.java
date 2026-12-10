@@ -10,6 +10,7 @@ final class SupplyRun {
     private static final IsoDirections[] MEAL_DIRECTIONS = {IsoDirections.N, IsoDirections.E, IsoDirections.S, IsoDirections.W};
     private final WildSurvivor actor;
     private SupplyRoute route;
+    private HomeSecurity security;
     private Phase phase = Phase.IDLE;
     private boolean planning;
     private float lastX, lastY;
@@ -28,12 +29,18 @@ final class SupplyRun {
     private static double hours() { return GameTime.getInstance().getWorldAgeHours(); }
 
     void unload() {
+        security = null;
         mealSpot = null;
         route = null;
         phase = Phase.IDLE;
     }
 
     void interrupt() {
+        if (security != null) {
+            security = null;
+            actor.actionPose(null);
+            actor.walkTo(null);
+        }
         if (phase == Phase.IDLE || phase == Phase.INTERRUPTED) return;
         if (mealSpot != null) {
             rest(4);
@@ -106,6 +113,7 @@ final class SupplyRun {
         Object previous = actor.home.rawget("completedOutings");
         double delivered = previous instanceof Double n ? n : 0;
         actor.home.rawset("completedOutings", delivered + 1);
+        security = HomeSecurity.afterOuting(actor, IsoPlayer.getInstance());
         double now = hours();
         OutingClothing.onCompleted(actor, now);
         OutingMelee.onCompleted(actor, now);
@@ -170,6 +178,12 @@ final class SupplyRun {
     }
 
     boolean calm(IsoPlayer player) {
+        if (security != null && mealSpot == null) {
+            if (security.advance(actor, player)) return true;
+            security = null;
+            actor.actionPose(null);
+            actor.walkTo(null);
+        }
         if (actor.homeX == Integer.MIN_VALUE || actor.homeY == Integer.MIN_VALUE || player.getCurrentSquare() == null) return false;
         if ((phase == Phase.IDLE || phase == Phase.INTERRUPTED) && hours() < nextAttempt) return false;
         if (phase == Phase.IDLE) {
