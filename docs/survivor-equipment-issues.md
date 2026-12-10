@@ -66,6 +66,12 @@ Switching attack targets lets other zombies continue their pursuit. A survivor t
 
 A pursuing zombie can land a bite through its animation event, or after two consecutive combat decisions in bite range while attacking and facing the resident. Both paths use the same per-zombie recovery period. A staggered or toothless zombie cannot land the sustained-contact bite.
 
+## 8. Crossing fences and windows
+
+A resident trying to split a group, recover between swings, or escape a flank can vault an adjacent low fence or climb through an open window, a smashed window with the glass removed, or a climbable empty frame. The crossing must lead away from the pursuing zombie. Both the landing and the tile beyond it need clear, solid footing. If the window closes or the landing becomes blocked before the resident crosses the edge, the resident abandons the attempt. Breaking contact takes priority over a crossing.
+
+After crossing, the resident moves one tile beyond the landing and briefly waits for the pursuer. If the zombie follows and falls on the landing, the resident can take one ground swing with its equipped melee weapon. A lunge, an obstructed landing, or another zombie closing in can cancel the swing before impact. The zombie uses its own movement, so a crossing does not guarantee a fall or a hit.
+
 ## 9. Breaking contact
 
 At nine or more pressure points, a resident turns to run. Each decision considers up to eight directions and up to two consecutive tiles in one direction. The resident favors distance from the lead threat and clearance from nearby zombies. Within six tiles of the lead threat, it can check up to three routes for cover that blocks the zombie’s view. It avoids vehicle-occupied steps, disfavors running toward its nearby home, and skips routes that would enter its home building from outside.
