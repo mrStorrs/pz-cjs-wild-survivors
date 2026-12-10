@@ -61,3 +61,13 @@ For timing, run `tests/SupplyRouteStress.lua` as the only scenario in a separate
 | 3 | 100 / 104 | 0.179 / 0.572 / 0.916 | 0.159 / 0.204 / 0.272 |
 
 Each decision examines up to 24 squares and checks a 150 µs deadline between squares. An individual native operation can exceed that budget.
+
+## Clothing after a supply run (issue #3)
+
+Use the WildAudit setup above with the supply-run and clothing changes installed together. Compile `tests/ResidentGameProbe.java`, `tests/SupplyRunGameProbe.java`, and `tests/OutingClothingProbe.java` into the test JAR. Install `tests/OutingClothingProbe.lua` as the only debug scenario in a fresh disposable profile.
+
+1. Launch the profile and wait for `CLOTHINGPROBE SAVE PASS`. The probe follows a resident through unpacking, then checks weather-dependent replacements, uniform preservation, single-use rolls, the 72-hour boundary, and the equipped trouser model.
+2. Close the game. Read the save name from the profile’s `Lua/clothing-continue.txt` and copy its `mods/default.txt` to `Saves/Sandbox/<save-name>/mods.txt`. Leave the scenario and save-name file in place.
+3. Relaunch the same profile in a fresh JVM. `CLOTHINGPROBE CONTINUE PASS` confirms the saved outfit, last processed outing, and time of the last change survived Continue.
+
+Both phases passed on Build 42.22.2 in 3 min 18 s, including startup and Continue.
