@@ -46,3 +46,18 @@ Look for `ESCAPETRIAL recovered` followed by `WILDPROBE PASS`. The recovery line
 Compile `tests/TerrainTrial.java` into WildAudit as described above. Load `tests/TerrainTrial.lua` as the only scenario in the disposable debug profile. It finds existing map fences and windows, opens or clears glass on the test windows, and creates a pursuing shambler for each encounter. The zombie chooses and performs its own traversal.
 
 The trial checks that a hammer-equipped resident clears the landing and hits the fallen zombie after a low fence, open window, and cleared window. Separate checks cancel an impact for a lunge, a crowded landing, and a second nearby lunging zombie. A closed window, intact shards, and a solid wall block the corresponding actions. Closing a window during the vault cancels the chosen route. A resident already breaking contact continues to flee. Look for three `TERRAIN ground strike` lines and `WILDPROBE PASS`.
+
+## Resident supply run and route-search trials
+
+In a disposable B42.22.2 profile with ZombieBuddy 2.3.4, compile `tests/ResidentGameProbe.java` and `tests/SupplyRunGameProbe.java` into the WildAudit JAR described above. Run `tests/SupplyRunProbe.lua` as the only debug scenario. It unlocks fixture entrances, marks both buildings visited and checks cupboard facing, one delivery, player observation, a moved cupboard, combat interruption and unload while rummaging. It also puts the player to sleep on the target building’s floor and checks that the building stays protected after departure.
+
+After `SUPPLYPROBE SAVE PASS`, close the game and copy the disposable profile’s `mods/default.txt` over its `Saves/Sandbox/<debug-save>/mods.txt`. The scenario writes the save name to `Lua/supply-continue.txt`. Relaunch the same profile in a fresh JVM. `SUPPLYPROBE CONTINUE PASS` verifies that the sleeping building remains protected and that the resident returns idle with exactly one completed outing.
+
+For timing, run `tests/SupplyRouteStress.lua` as the only scenario in a separate disposable profile with the same test JAR. In a dense Muldraugh neighborhood it marks container sprites as moved so both residents keep searching. The scenario warms up at normal speed, samples at normal speed and speed 3, and prints `SUPPLYPROBE STRESS PASS`. The measurements below cover individual planner calls on a shared host.
+
+| Game speed | Calls per resident | Elapsed p95 / p99 / max (ms) | Thread CPU p95 / p99 / max (ms) |
+| --- | --- | --- | --- |
+| Normal | 100 / 102 | 0.181 / 3.111 / 6.291 | 0.176 / 0.202 / 0.246 |
+| 3 | 100 / 104 | 0.179 / 0.572 / 0.916 | 0.159 / 0.204 / 0.272 |
+
+Each decision examines up to 24 squares and checks a 150 µs deadline between squares. An individual native operation can exceed that budget.

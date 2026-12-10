@@ -27,7 +27,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private IsoGridSquare sprintThrough;
     private boolean sprinting;
     private int escapeDX, escapeDY;
-    private final int homeX, homeY;
+    final int homeX, homeY;
     private final byte[] biteRecovery = new byte[9];
     private final boolean[] closingBite = new boolean[9];
     private final ThreatAssessment threats = new ThreatAssessment();
@@ -50,6 +50,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private int clearSightSamples;
     private boolean recognizedPlayer;
     private String pose;
+    private String idlePose = "idle";
+    private final SupplyRun supplyRun;
     boolean present = true;
 
     final KahluaTable home;
@@ -60,6 +62,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         this.home = home;
         homeX = home.rawget("homeX") instanceof Number x ? x.intValue() : Integer.MIN_VALUE;
         homeY = home.rawget("homeY") instanceof Number y ? y.intValue() : Integer.MIN_VALUE;
+        supplyRun = new SupplyRun(this);
         // The base constructor registers three audio emitters globally. Ambient actors are silent.
         emitter.unregister();
         descriptor = new SurvivorDesc(false);
@@ -171,6 +174,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
 
     @Override public void removeFromWorld() {
         if (present) remember();
+        supplyRun.unload();
         present = false;
         emitter.stopAll();
         emitter.unregister();
@@ -187,6 +191,16 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private void leave() {
         removeFromWorld();
         removeFromSquare();
+    }
+
+    boolean walkingToSquare() { return destination != null; }
+
+    void walkTo(IsoGridSquare square) { destination = square; }
+
+    void lootPose(boolean performing) {
+        idlePose = performing ? "actions" : "idle";
+        if (performing) setVariable("PerformingAction", "Loot");
+        else clearVariable("PerformingAction");
     }
 
     private void animate(String state) {
@@ -527,6 +541,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
+        if (target != null || breakingContact()) supplyRun.interrupt();
         if (aggressor == null && (breakingContact() || response == ThreatAssessment.Response.WITHDRAW)) {
             if (crossing != null) finishCrossing();
             escape((IsoZombie) target);
@@ -592,7 +607,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             destination = null;
             return;
         }
-        if (target == null && (destination != null || rest > 0)) return;
+        if (target == null && (supplyRun.calm(player) || destination != null || rest > 0)) return;
         int dx = target == null ? Rand.Next(-1, 2) : Integer.compare(target.getXi(), getXi());
         int dy = target == null ? Rand.Next(-1, 2) : Integer.compare(target.getYi(), getYi());
         IsoGridSquare next = getCell().getGridSquare(getXi() + dx, getYi() + dy, getZi());
@@ -671,6 +686,6 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         }
         setSprinting(sprinting && walking && destination != null);
         setMoving(walking && destination != null);
-        animate(clearSightSamples > 0 ? "aim" : shoveDelay > 2.65f ? "shove" : swing > 0 ? "melee" : destination != null ? "movement" : "idle");
+        animate(clearSightSamples > 0 ? "aim" : shoveDelay > 2.65f ? "shove" : swing > 0 ? "melee" : destination != null ? "movement" : idlePose);
     }
 }
