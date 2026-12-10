@@ -55,6 +55,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     boolean present = true;
 
     final KahluaTable home;
+    int earnedMeleeTier;
     private boolean saveFailureReported;
 
     WildSurvivor(IsoGridSquare square, KahluaTable home, boolean female, boolean restore) {
@@ -89,6 +90,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             getWornItems().addItemsToItemContainer(getInventory());
             setPrimaryHandItem(getInventory().AddItem(StartingLoadout.weapon(Rand::Next)));
         }
+        earnedMeleeTier = home.rawget("earnedMeleeTier") instanceof Double saved ? saved.intValue() : equippedMeleeTier();
+        if (earnedMeleeTier > 0 && home.rawget("meleeEnrolledAt") == null)
+            home.rawset("meleeEnrolledAt", GameTime.getInstance().getWorldAgeHours());
         setShootable(true);
         setVariable("CombatSpeed", 1f);
         setVariable("WalkSpeed", 1f);
@@ -115,6 +119,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         setVariable("Weapon", type.getType());
         resetEquippedHandsModels();
     }
+
+    int equippedMeleeTier() { return melee == null ? 0 : melee.tier(); }
 
     @Override public void setSecondaryHandItem(InventoryItem item) {
         if (secondaryHandItem == item) return;

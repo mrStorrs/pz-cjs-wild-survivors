@@ -44,6 +44,7 @@ final class ResidentState {
                 blocks.rawset(1 + offset / BLOCK, Base64.getEncoder().encodeToString(bytes));
             }
             home.rawset("equipment", blocks);
+            home.rawset("earnedMeleeTier", (double)actor.earnedMeleeTier);
             return;
         }
         throw new IllegalStateException("Wild resident equipment exceeds snapshot limit");
