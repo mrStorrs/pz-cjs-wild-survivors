@@ -1,0 +1,12 @@
+name=CJS Wild Survivors
+id=cjsWildSurvivors
+description=Independent, silent survivors roam outdoors and defend themselves in single player.
+author=CJ Storrs
+modversion=0.1.0
+poster=poster.png
+versionMin=42.22.0
+versionMax=42.22.99
+require=\ZombieBuddy
+javaJarFile=media/java/cjsWildSurvivors.jar
+javaPkgName=com.cjstorrs.wildsurvivors
+ZBVersionMin=2.3.4
