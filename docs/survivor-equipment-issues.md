@@ -83,3 +83,11 @@ A resident already within grabbing distance can take a step that opens space wit
 A calm, loaded resident can leave through their home entrance, walk to a nearby building on the ground floor and face a fixed kitchen counter, overhead cupboard or medicine cabinet to rummage. An ordinary house or shop you have already visited remains eligible. Residents skip buildings you currently occupy, claimed safehouses, the building containing your bed and the last building where you slept indoors. Sleeping on the floor counts. That last building stays protected after you leave and across Continue. You can follow a resident inside after they enter and watch them rummage.
 
 Residents identify cupboards by their sprite properties and skip moved furniture and player-built storage. The action is simulated and leaves world loot untouched. Only unpacking back at home adds one to the resident’s saved outing count. A threat interrupts the trip and discards the pickup. After withdrawal and quiet recovery the resident can return empty. Unloading or using Continue during a trip also discards the unfinished outing.
+
+## 13. Securing the home after a supply run
+
+On a successful return, the resident gets one opportunity to secure the ground-floor entrance room of their established home. Safehouses, the building containing the player’s bed, and player-defined rooms or buildings are excluded. The resident closes an open, usable single exterior door if the player is clear of it, leaving the exit unlocked and unbarricaded.
+
+The resident looks for one exterior window in the entrance room, checking one direction per decision and up to four tiles in each of the four directions. At the window, they can draw an existing open curtain. A completed outing has a 25% chance to supply one plank for an eligible closed window. The resident adds it to the inside without consuming world loot. Existing barricades, sheet ropes, moved windows or curtains, and a window someone is climbing through all prevent work there. The resident rechecks the route to the exit before modifying the window.
+
+The job expires on its 24th decision or ends earlier if combat interrupts or the resident unloads. Each completed outing is recorded once, so Continue cannot replay it. The door, curtain, and plank are native world objects. Zombies can damage the plank.

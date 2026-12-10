@@ -61,3 +61,10 @@ For timing, run `tests/SupplyRouteStress.lua` as the only scenario in a separate
 | 3 | 100 / 104 | 0.179 / 0.572 / 0.916 | 0.159 / 0.204 / 0.272 |
 
 Each decision examines up to 24 squares and checks a 150 µs deadline between squares. An individual native operation can exceed that budget.
+
+## Home-security save and Continue probe
+
+Compile `tests/SecurityGameProbe.java` into the separate WildAudit test JAR and load `tests/SecurityProbe.lua` as the only debug scenario in a fresh disposable profile.
+
+1. Launch the profile and wait for `WILDPROBE SAVE PASS`. The fixture invokes outing completion at a real entrance, checks protection for the player’s home, moved windows, existing defenses, and a vehicle blocking the sole exit, then verifies the unlocked exit, drawn curtain, and single plank. A native zombie thump must damage the plank. The `SECURITYPROBE native zombie damaged board` line reports the damage and per-decision CPU sample count, p95, and maximum in nanoseconds.
+2. Close the game and relaunch the same profile in a fresh JVM with both mods enabled for the saved world. Keep `Lua/security-continue.txt` so the scenario continues that save. `WILDPROBE CONTINUE PASS` confirms the curtain stayed drawn, the damaged plank retained its health, and restoring the resident did not start another job for the same outing.
