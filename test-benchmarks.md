@@ -13,7 +13,7 @@ Use a disposable debug profile with ZombieBuddy and CJS Wild Survivors enabled. 
 
 For the native checks, compile `tests/MeleeGameProbe.java` and `tests/ThreatGameProbe.java` together against the matching game, ZombieBuddy, and CJS Wild Survivors JARs. Package the resulting classes in a separate test mod at `WildAudit/42.22/media/java/WildAudit.jar`. In that mod’s `42.22/mod.info`, set `id=WildAudit`, `name=Wild Audit`, `require=\cjsWildSurvivors`, `javaPkgName=com.cjstorrs.wildaudit`, and `javaJarFile=media/java/WildAudit.jar`. Enable WildAudit only in the disposable profile and keep its classes and the scenario out of the release package.
 
-Launch the debug scenario and check the log for both `WILDPROBE equip, miss, cover, mixed health PASS` and `WILDPROBE PASS`. The first marker confirms both native checks ran. The threat probe uses an open street to check idle and approaching groups, sprinter priority, injury, fatigue, closing on a frontal group when ready, giving ground during recovery, and delaying a finishing blow until a flank clears. The encounter scenario can still complete without the test JAR.
+Launch the debug scenario and check the log for both `WILDPROBE equip, miss, cover, mixed health PASS` and `WILDPROBE PASS`. The first marker confirms both native checks ran. The threat probe uses an open street to check idle and approaching groups, sprinter priority, injury, fatigue, closing on a frontal group when ready, giving ground during recovery, and delaying a finishing blow until a flank clears. It also checks that a trapped resident can strike, cancel that strike when an exit opens, and reject a second stride that would enter grab range. The encounter scenario can still complete without the test JAR.
 
 ## Optional four-shambler street trial
 
@@ -33,3 +33,9 @@ Use a fresh disposable debug profile for both launches. The first launch creates
 4. Relaunch the same debug profile in a fresh JVM. `RESIDENTPROBE CONTINUE PASS` confirms the surviving resident retains the saved equipment and ammo, the dead resident’s home stays vacant, and damaged records and inventory with a missing nested item are preserved.
 
 Both launch phases passed in the isolated debug profile.
+
+## Optional break-contact trial
+
+Compile `tests/EscapeTrial.java` into the separate WildAudit test JAR. Load `tests/EscapeTrial.lua` as the only debug scenario in a disposable profile. The trial finds an exterior corner, starts a hammer-equipped resident against four shamblers, then adds six more at tick 10. It assigns a nearby actual building as the resident’s home.
+
+Look for `ESCAPETRIAL recovered` followed by `WILDPROBE PASS`. The recovery line records the first withdrawal tick, the first blocked sightline, distance from the start, and peak movement per tick. The trial checks survival, movement around the corner without crossing a blocked edge or entering the assigned home, and recovery with no nearby zombie still targeting the resident. It times out after 1,600 ticks.

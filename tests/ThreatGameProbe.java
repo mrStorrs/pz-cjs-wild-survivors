@@ -117,6 +117,25 @@ public final class ThreatGameProbe {
             }
             decide.invoke(npc,player);
             check(destination.get(npc)==null,"walked into grab range when no safe exit remained");
+            var flight=WildSurvivor.class.getDeclaredField("recoverySamples"); flight.setAccessible(true);
+            var strike=WildSurvivor.class.getDeclaredField("pendingStrike"); strike.setAccessible(true);
+            var close=group.get(0);
+            close.setPosition(npc.getX()+.8f,npc.getY()); close.setCurrentSquareFromPosition();
+            recovery.setFloat(npc,0f);
+            flight.setInt(npc,10);
+            decide.invoke(npc,player);
+            check(destination.get(npc)==null && strike.get(npc)==close,"trapped resident failed to defend");
+            for (int i=group.size()-1;i>0;i--) {
+                var z=group.remove(i); z.removeFromWorld(); z.removeFromSquare();
+            }
+            decide.invoke(npc,player);
+            check(destination.get(npc)!=null && strike.get(npc)==null && flight.getInt(npc)>0,"resident did not resume escape");
+            var twoSteps=WildSurvivor.class.getDeclaredMethod("safeSecondStep",float.class,boolean.class);
+            twoSteps.setAccessible(true);
+            check(!(boolean)twoSteps.invoke(null,1.4f*1.4f,false) && (boolean)twoSteps.invoke(null,7f,true),
+                    "second stride allowed approach within grab range");
+            flight.setInt(npc,0);
+            recovery.setFloat(npc,0f);
             for (var z:group) { z.removeFromWorld(); z.removeFromSquare(); }
             group.clear();
             var front=spawn(npc,group,1,0,true);
