@@ -1,0 +1,163 @@
+package com.cjstorrs.wildsurvivors;
+
+import zombie.GameTime;
+import zombie.characters.IsoPlayer;
+
+final class SupplyRun {
+    enum Phase { IDLE, HOME, OUT, RUMMAGE, BACK, UNPACK, INTERRUPTED, EMPTY }
+    private final WildSurvivor actor;
+    private SupplyRoute route;
+    private Phase phase = Phase.IDLE;
+    private boolean planning;
+    private float lastX, lastY;
+    private int stalled;
+    private int actionChecks;
+    private double nextAttempt;
+
+    SupplyRun(WildSurvivor actor) {
+        this.actor = actor;
+        Object scheduled = actor.home.rawget("nextOutingHour");
+        nextAttempt = Math.max(hours() + 0.08, scheduled instanceof Double due ? due : 0);
+    }
+
+    private static double hours() { return GameTime.getInstance().getWorldAgeHours(); }
+
+    void unload() {
+        route = null;
+        phase = Phase.IDLE;
+    }
+
+    void interrupt() {
+        if (phase == Phase.IDLE || phase == Phase.INTERRUPTED) return;
+        actor.lootPose(false);
+        phase = Phase.INTERRUPTED;
+        planning = false;
+        nextAttempt = 0;
+        actor.walkTo(null);
+    }
+
+    private void search(Phase next) {
+        if (route == null) route = new SupplyRoute();
+        route.begin(actor.getCurrentSquare());
+        phase = next;
+        planning = true;
+    }
+
+    private void rest(double delay) {
+        actor.lootPose(false);
+        actor.walkTo(null);
+        phase = Phase.IDLE;
+        nextAttempt = hours() + delay;
+        actor.home.rawset("nextOutingHour", nextAttempt);
+    }
+
+    private void blocked() {
+        if (phase == Phase.EMPTY) {
+            interrupt();
+            nextAttempt = hours() + 0.25;
+        } else interrupt();
+    }
+
+    private boolean validCupboard(IsoPlayer player) {
+        var obj = route.cupboard;
+        var here = actor.getCurrentSquare();
+        var sq = obj == null ? null : obj.getSquare();
+        return sq != null && route.canRummage(actor, player, sq.getBuildingDef())
+                && SupplyRoute.stillPresent(obj) && SupplyRoute.cupboard(obj)
+                && sq.getRoom() == here.getRoom() && !here.isWallTo(sq) && !here.isWindowTo(sq) && !here.isDoorTo(sq)
+                && Math.abs(sq.getX() - here.getX()) + Math.abs(sq.getY() - here.getY()) == 1;
+    }
+
+    private void act(Phase next) {
+        phase = next;
+        actionChecks = 5;
+        actor.lootPose(true);
+        if (next == Phase.RUMMAGE) {
+            var sq = route.cupboard.getSquare();
+            actor.faceLocationF(sq.getX()+0.5f, sq.getY()+0.5f);
+        }
+    }
+
+    private void finishAction() {
+        actor.lootPose(false);
+        if (phase == Phase.RUMMAGE) {
+            phase = Phase.BACK;
+            route.reverse();
+        } else {
+            completeOuting();
+        }
+    }
+
+    private void completeOuting() {
+        rest(4);
+        Object previous = actor.home.rawget("completedOutings");
+        double delivered = previous instanceof Double n ? n : 0;
+        actor.home.rawset("completedOutings", delivered + 1);
+    }
+
+    boolean calm(IsoPlayer player) {
+        if (actor.homeX == Integer.MIN_VALUE || actor.homeY == Integer.MIN_VALUE || player.getCurrentSquare() == null || hours() < nextAttempt) return false;
+        if (phase == Phase.IDLE) {
+            search(Phase.HOME);
+            actor.walkTo(null);
+        } else if (phase == Phase.INTERRUPTED) {
+            actor.walkTo(null);
+            search(Phase.EMPTY);
+        }
+        if (actor.walkingToSquare()) {
+            float x = actor.getX(), y = actor.getY();
+            if (Math.abs(x-lastX) + Math.abs(y-lastY) > 0.03f) stalled = 0;
+            else if (++stalled == 5) blocked();
+            lastX = x;
+            lastY = y;
+            return true;
+        }
+        stalled = 0;
+        if (phase == Phase.RUMMAGE || phase == Phase.UNPACK) {
+            if ((phase == Phase.RUMMAGE && !validCupboard(player))
+                    || (phase == Phase.UNPACK && (!SupplyRoute.home(actor.getCurrentSquare().getBuildingDef(), actor.homeX, actor.homeY)
+                    || SupplyRoute.protectedBuilding(actor.getCurrentSquare().getBuildingDef(), player)))) {
+                interrupt();
+            } else if (--actionChecks == 0) finishAction();
+            return true;
+        }
+        if (planning) {
+            var result = route.search(actor, player, actor.homeX, actor.homeY, phase == Phase.OUT);
+            if (result == SupplyRoute.Search.LOOKING) return true;
+            planning = false;
+            if (result == SupplyRoute.Search.FAILED) {
+                if (phase == Phase.EMPTY) blocked();
+                else rest(0.5);
+                return false;
+            }
+        }
+        if (!route.atExpected(actor.getCurrentSquare())) {
+            blocked();
+            return true;
+        }
+        if (!route.finished()) {
+            if (!route.walk(actor, player)) blocked();
+            return true;
+        }
+        switch (phase) {
+            case HOME -> {
+                var building = actor.getCurrentSquare().getBuildingDef();
+                if (building == player.getCurrentSquare().getBuildingDef() && !Boolean.TRUE.equals(actor.home.rawget("supplyHomeEstablished"))) {
+                    rest(4);
+                    return true;
+                }
+                actor.home.rawset("supplyHomeEstablished", true);
+                actor.home.rawset("nextOutingHour", hours() + 4);
+                search(Phase.OUT);
+            }
+            case OUT -> {
+                if (validCupboard(player)) act(Phase.RUMMAGE);
+                else interrupt();
+            }
+            case BACK -> act(Phase.UNPACK);
+            case EMPTY -> rest(0.5);
+            default -> throw new IllegalStateException("Unexpected outing phase " + phase);
+        }
+        return true;
+    }
+}

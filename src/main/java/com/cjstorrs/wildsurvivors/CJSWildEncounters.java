@@ -23,6 +23,7 @@ public final class CJSWildEncounters {
     public static void reset() {
         java.util.Arrays.fill(survivors, null);
         unavailable.clear();
+        PlayerSleepingHome.load(null);
     }
 
     public static void save() {
@@ -97,6 +98,7 @@ public final class CJSWildEncounters {
     }
 
     public static void resume(IsoPlayer player) {
+        PlayerSleepingHome.load(player);
         encounter(player, true);
         encounter(player, true);
     }
