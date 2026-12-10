@@ -14,6 +14,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private final ItemVisuals clothes = new ItemVisuals();
     private IsoPlayer aggressor;
     private IsoZombie opponent;
+    private final ThreatAssessment threats = new ThreatAssessment();
+    private ThreatAssessment.Response response = ThreatAssessment.Response.ROUTINE;
+    private IsoGridSquare escapeStep;
     private IsoGameCharacter pendingStrike;
     private float windup;
     private MeleeProfile melee;
@@ -125,24 +128,65 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx == 0 && dy == 0 || !here.testCollideAdjacent(this, dx, dy, 0));
     }
 
-    private IsoZombie nearbyZombie() {
+    private IsoZombie assessThreats() {
+        threats.reset(getXi() + 0.5f - getX(), getYi() + 0.5f - getY());
         IsoZombie best = null;
-        float distance = 16;
+
         for (int x = -3; x <= 3; x++) {
             for (int y = -3; y <= 3; y++) {
                 IsoGridSquare square = getCell().getGridSquare(getXi() + x, getYi() + y, getZi());
                 if (square == null) continue;
                 var occupants = square.getMovingObjects();
+                boolean visible = false;
                 for (int i = 0; i < Math.min(occupants.size(), 6); i++) {
                     if (!(occupants.get(i) instanceof IsoZombie z) || z.isDead() || z.isReanimatedForGrappleOnly()) continue;
-                    float d = DistToSquared(z);
-                    if (d < distance && LosUtil.lineClear(getCell(), getXi(), getYi(), getZi(), z.getXi(), z.getYi(), z.getZi(), false) == LosUtil.TestResults.Clear) {
-                        best = z;
-                        distance = d;
+                    float dx = z.getX() - getX(), dy = z.getY() - getY();
+                    if (dx*dx + dy*dy >= 16f || !ThreatAssessment.approaching(dx, dy,
+                            z.getX()-z.getLastX(), z.getY()-z.getLastY(), z.getTarget() == this)) continue;
+                    if (!visible) {
+                        var sight = LosUtil.lineClear(getCell(), getXi(), getYi(), getZi(), square.getX(), square.getY(), getZi(), false);
+                        if (sight != LosUtil.TestResults.Clear && sight != LosUtil.TestResults.ClearThroughOpenDoor) break;
+                        visible = true;
                     }
+                    boolean fast = z.running || z.getSpeedType() == IsoZombie.SPEED_SPRINTER;
+                    if (threats.observe(dx, dy, fast)) best = z;
                 }
             }
         }
+        escapeStep = null;
+        if (best == null) {
+            response = ThreatAssessment.Response.ROUTINE;
+            return null;
+        }
+        int exits = 0;
+        IsoGridSquare splitStep = null;
+        float splitClearance = -1f, bestSide = -Float.MAX_VALUE;
+        float bestClearance = -1f;
+        float bestAway = -Float.MAX_VALUE;
+        for (int dir = 0; dir < 8; dir++) {
+            int dx = ThreatAssessment.DX[dir], dy = ThreatAssessment.DY[dir];
+            var next = getCell().getGridSquare(getXi()+dx, getYi()+dy, getZi());
+            if (!reachable(next) || !next.isSolidFloor() || !next.isFree(false)) continue;
+            float clearance = threats.clearance(dir);
+            if (clearance < 2.25f) continue;
+            exits++;
+            float away = (dx*(getX()-best.getX()) + dy*(getY()-best.getY())) * (dx*dy == 0 ? 1f : 0.7071f);
+            float lateral = Math.abs(dx*(getY()-best.getY()) - dy*(getX()-best.getX())) * (dx*dy == 0 ? 1f : 0.7071f);
+            if (away >= 0 && (lateral > bestSide || (lateral == bestSide && clearance > splitClearance))) {
+                splitClearance = clearance;
+                bestSide = lateral;
+                splitStep = next;
+            }
+            if (clearance > bestClearance || (clearance == bestClearance && away > bestAway)) {
+                bestClearance = clearance;
+                bestAway = away;
+                escapeStep = next;
+            }
+        }
+        boolean depleted = getHealth() < 1.2f || getStats().get(CharacterStat.ENDURANCE) < 0.35f
+                || getStats().get(CharacterStat.FATIGUE) > 0.7f;
+        response = threats.response(exits, depleted);
+        if (response == ThreatAssessment.Response.SPLIT && splitStep != null) escapeStep = splitStep;
         return best;
     }
 
@@ -193,7 +237,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
 
     private void decide(IsoPlayer player) {
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
-        IsoGameCharacter target = aggressor != null ? aggressor : nearbyZombie();
+        IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
         if (opponent != null && opponent != target) releaseOpponent();
         if (!recognizedPlayer && target == null && seesPlayer(player)) {
             // Three sightings on the existing decision timer span about one second.
@@ -204,6 +248,13 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             recognizedPlayer = true;
         }
         clearSightSamples = 0;
+        if (target instanceof IsoZombie && escapeStep != null) {
+            boolean disengage = response == ThreatAssessment.Response.WITHDRAW || response == ThreatAssessment.Response.SPLIT;
+            if (disengage || (response == ThreatAssessment.Response.KITE && (threats.flanked() || attackDelay > 0 || !canStrike(target)))) {
+                destination = escapeStep;
+                return;
+            }
+        }
         if (target != null && canStrike(target)) {
             destination = null;
             faceLocationF(target.getX(), target.getY());
@@ -213,6 +264,10 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                 windup = swing / 3f;
                 pendingStrike = target;
             }
+            return;
+        }
+        if (target instanceof IsoZombie && response != ThreatAssessment.Response.ENGAGE && escapeStep == null) {
+            destination = null;
             return;
         }
         if (target == null && (destination != null || rest > 0)) return;
