@@ -16,7 +16,7 @@ Every outfit has the same four starting weapon choices. A separate roll gives th
 
 New encounters take place outdoors near buildings. Each 32 × 32 tile sector can have one resident, assigned to a building in that sector. When you come within 36 tiles of their original outdoor encounter spot, the resident can return there or on an adjacent square. During play, the ten-minute encounter check waits for an open outdoor square out of sight. A resident still asleep returns to their saved furniture when the bedside is available. Continue can restore nearby residents in view. Up to two residents can be active at once.
 
-Leaving the area and using Continue preserve a resident’s health, appearance, clothing colors, inventory, held and attached equipment, weapon parts, and ammunition. Unloaded residents run no AI. A dead resident’s home stays vacant. If a required item mod is missing or a record is unreadable, that resident stays absent and the save retains the record. Restore the missing mod and reload the world to retry.
+Leaving the area and using Continue preserve a resident’s health, appearance, clothing colors, inventory, held and attached equipment, weapon parts, and ammunition. Unloaded residents run no AI. A dead resident’s home stays vacant. Section 14 describes how a resident keeps their melee backup when an optional ranged kit is unavailable. If a required item mod is missing or a record is unreadable, that resident stays absent and the save retains the record. Restore the missing mod and reload the world to retry.
 
 ## 3. Change clothing after simulated supply runs
 
@@ -30,7 +30,7 @@ With supply-run completion enabled, each resident can earn one melee upgrade per
 
 The find is simulated without taking world loot, and the resident keeps the previous weapon in inventory. Unloaded residents earn no outing credit. Interrupted outings and duplicate completions give no upgrade. Tier 3 is the cap. Continue restores the saved weapon and earned tier together. If an equipment write fails, the previous snapshot remains usable and a later successful return can earn the upgrade again.
 
-Later equipment progression is tracked in [issue #14](https://github.com/mrStorrs/pz-cjs-wild-survivors/issues/14).
+Residents who earn tier 3 can find ranged equipment on later outings (section 14).
 
 ## 5. Melee damage against zombies
 
@@ -111,3 +111,11 @@ On a successful return, the resident gets one opportunity to secure the ground-f
 The resident looks for one exterior window in the entrance room, checking one direction per decision and up to four tiles in each of the four directions. After their meal, the resident resumes security work. At the window, they can draw an existing open curtain. A completed outing has a 25% chance to supply one plank for an eligible closed window. The resident adds it to the inside without consuming world loot. Existing barricades, sheet ropes, moved windows or curtains, and a window someone is climbing through all prevent work there. The resident rechecks the route to the exit before modifying the window.
 
 The job expires on its 24th decision or ends earlier if combat interrupts or the resident unloads. Each completed outing is recorded once, so Continue cannot replay it. The door, curtain, and plank are native world objects. Zombies can damage the plank.
+
+## 14. Ranged equipment after supply runs
+
+With Fletcher enabled, a resident who earned tier 3 and is holding a tier 3 melee weapon has a one-in-four chance to find a Simple Bow and eight wooden arrows on each successful return from outing 18 onward. The resident keeps the melee weapon. With Guns of Marz enabled, a bow owner has a one-in-twelve chance per successful return to find a suppressed M92FS from outing 30 onward, after owning the bow for 72 in-game hours and releasing at least two arrows. The pistol arrives with six rounds loaded and six in a spare magazine.
+
+Residents can engage approaching zombies up to eight tiles away. A resident holds fire if you cross the line to its target. A released shot consumes ammunition even on a miss and makes a world sound. A close rush can interrupt drawing, aiming or reloading and bring the resident’s melee weapon back into use. An interrupted reload preserves its spare rounds.
+
+Continue restores the resident’s equipment and remaining ammunition. If optional ranged items are unavailable, the resident can return with their melee backup and keep making progress. Re-enable the missing item mods and reload to recover the saved ranged items.

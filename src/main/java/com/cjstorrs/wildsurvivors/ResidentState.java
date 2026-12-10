@@ -14,6 +14,8 @@ import zombie.inventory.ItemContainer;
 import zombie.inventory.types.HandWeapon;
 import zombie.inventory.types.InventoryContainer;
 import zombie.iso.IsoWorld;
+import zombie.scripting.ScriptManager;
+import zombie.core.skinnedmodel.visual.HumanVisual;
 import zombie.scripting.objects.ItemBodyLocation;
 import zombie.scripting.objects.ResourceLocation;
 
@@ -44,6 +46,18 @@ final class ResidentState {
                 blocks.rawset(1 + offset / BLOCK, Base64.getEncoder().encodeToString(bytes));
             }
             home.rawset("equipment", blocks);
+            if (actor.ranged != null) actor.ranged.snapshot(home);
+            if (home.rawget("rangeItem") != null) {
+                var optional = LuaManager.platform.newTable();
+                for (var item : actor.getInventory().getItems()) {
+                    if (optionalItem(item)) {
+                        optional.rawset((double)item.getID(), item.getFullType());
+                        if (item instanceof HandWeapon w) for (var part : w.getAllWeaponParts())
+                            optional.rawset((double)part.getID(), part.getFullType());
+                    }
+                }
+                home.rawset("rangeInventory", optional);
+            }
             home.rawset("earnedMeleeTier", (double)actor.earnedMeleeTier);
             return;
         }
@@ -57,6 +71,20 @@ final class ResidentState {
             if (item instanceof InventoryContainer bag) count += inventorySize(bag.getInventory());
             if (item instanceof HandWeapon weapon) count += weapon.getAllWeaponParts().size();
         }
+        return count;
+    }
+
+    private static boolean optionalItem(InventoryItem item) {
+        String type = item.getFullType();
+        return type.startsWith("Fletcher.") || type.startsWith("MarzGuns.");
+    }
+
+    private static int unavailable(KahluaTable optional) {
+        if (optional == null) return 0;
+        int count = 0;
+        var entries = optional.iterator();
+        while (entries.advance())
+            if (ScriptManager.instance.getItem((String)entries.getValue()) == null) count++;
         return count;
     }
 
@@ -87,15 +115,15 @@ final class ResidentState {
         if (item != null) out.putInt(item.getID());
     }
 
-    private static InventoryItem readItem(WildSurvivor actor, ByteBuffer in) throws IOException {
+    private static InventoryItem readItem(WildSurvivor actor, ByteBuffer in, KahluaTable optional) throws IOException {
         if (in.get() == 0) return null;
         int id = in.getInt();
         var item = actor.getInventory().getItemWithID(id);
-        if (item == null) throw new IOException("Missing resident inventory item " + id);
+        if (item == null && (optional == null || optional.rawget((double)id) == null)) throw new IOException("Missing resident inventory item " + id);
         return item;
     }
 
-    static void restore(WildSurvivor actor, KahluaTable blocks) throws IOException {
+    private static ByteBuffer unpack(KahluaTable blocks) throws IOException {
         int count = blocks.len();
         if (count < 1 || count > (LIMIT + BLOCK - 1) / BLOCK) throw new IOException("Invalid resident snapshot length");
         var in = ByteBuffer.allocate(count * BLOCK);
@@ -106,25 +134,63 @@ final class ResidentState {
         }
         in.flip();
         if (in.getInt() != 1) throw new IOException("Unsupported resident snapshot version");
+        return in;
+    }
+
+    static void restore(WildSurvivor actor, KahluaTable blocks) throws IOException {
+        var home = actor.home;
+        var optional = (KahluaTable)home.rawget("rangeInventory");
+        int missing = unavailable(optional);
+        var in = unpack(blocks);
         int version = in.getInt();
         actor.setHealth(in.getFloat());
         actor.getHumanVisual().load(in, version);
         int expected = in.getInt();
         actor.getInventory().load(in, version);
-        if (inventorySize(actor.getInventory()) != expected) throw new IOException("Resident inventory item unavailable");
-        actor.setPrimaryHandItem(readItem(actor, in));
-        actor.setSecondaryHandItem(readItem(actor, in));
+        if (inventorySize(actor.getInventory()) != expected - missing) throw new IOException("Resident inventory item unavailable");
+        actor.setPrimaryHandItem(readItem(actor, in, optional));
+        actor.setSecondaryHandItem(readItem(actor, in, optional));
         int worn = in.getInt();
         for (int i = 0; i < worn; i++) {
-            var slot = ItemBodyLocation.get(ResourceLocation.of(GameWindow.ReadString(in)));
+            String location = GameWindow.ReadString(in);
+            var slot = ItemBodyLocation.get(ResourceLocation.of(location));
+            var item = readItem(actor, in, optional);
+            if (slot == null && item == null && location.startsWith("fletcher:")) continue;
             if (slot == null) throw new IOException("Unknown resident clothing slot");
-            actor.getWornItems().setItem(slot, readItem(actor, in));
+            actor.getWornItems().setItem(slot, item);
         }
         actor.getWornItems().getItemVisuals(actor.getItemVisuals());
         int attached = in.getInt();
         for (int i = 0; i < attached; i++) {
-            actor.getAttachedItems().setItem(GameWindow.ReadString(in), readItem(actor, in));
+            actor.getAttachedItems().setItem(GameWindow.ReadString(in), readItem(actor, in, optional));
         }
         if (in.hasRemaining()) throw new IOException("Trailing resident snapshot data");
+        if (missing != 0 && home.rawget("rangeDormant") == null) {
+            // Keep the original native items until the optional scripts return; other progress can still save.
+            home.rawset("rangeDormant", blocks);
+            home.rawset("rangeDormantItems", optional);
+        }
+        if (home.rawget("rangeDormant") instanceof KahluaTable dormant
+                && unavailable((KahluaTable)home.rawget("rangeDormantItems")) == 0) {
+            var archived = unpack(dormant);
+            int archivedVersion = archived.getInt();
+            archived.getFloat();
+            new HumanVisual(actor).load(archived, archivedVersion);
+            archived.getInt();
+            var stored = new ItemContainer();
+            stored.load(archived, archivedVersion);
+            var inventory = actor.getInventory();
+            for (int i = stored.getItems().size() - 1; i >= 0; i--) {
+                var item = stored.getItems().get(i);
+                if (optionalItem(item) && inventory.getItemWithID(item.getID()) == null) inventory.AddItem(item);
+            }
+            if (Boolean.TRUE.equals(home.rawget("rangeWasEquipped")) && home.rawget("rangeItem") instanceof Double id) {
+                var weapon = inventory.getItemWithID(id.intValue());
+                actor.setPrimaryHandItem(weapon);
+                if (weapon != null && ResidentRanged.BOW.equals(weapon.getFullType())) actor.setSecondaryHandItem(weapon);
+            }
+            home.rawset("rangeDormant", null);
+            home.rawset("rangeDormantItems", null);
+        }
     }
 }

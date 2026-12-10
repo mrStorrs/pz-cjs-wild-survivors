@@ -56,6 +56,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
 
     final KahluaTable home;
     int earnedMeleeTier;
+    ResidentRanged ranged;
     private boolean saveFailureReported;
 
     WildSurvivor(IsoGridSquare square, KahluaTable home, boolean female, boolean restore) {
@@ -77,6 +78,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         if (restore) {
             try {
                 ResidentState.restore(this, (KahluaTable) home.rawget("equipment"));
+                ranged = ResidentRanged.restore(this);
             } catch (IOException | RuntimeException failure) {
                 present = false;
                 leave();
@@ -447,6 +449,27 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                 || sight == LosUtil.TestResults.ClearThroughWindow;
     }
 
+    void stepAside(IsoZombie target, IsoPlayer player) {
+        destination = escapeStep;
+        if (destination != null) return;
+        int dx = Integer.compare(target.getYi(), getYi());
+        int dy = Integer.compare(getXi(), target.getXi());
+        for (int sign = 1; sign >= -1; sign -= 2) {
+            var next = getCell().getGridSquare(getXi() + sign * dx, getYi() + sign * dy, getZi());
+            if (next != player.getCurrentSquare() && reachable(next) && next.isSolidFloor() && next.isFree(false)) {
+                destination = next;
+                return;
+            }
+        }
+    }
+
+    void drawPursuer(IsoZombie z) {
+        if (pursuerSlot(z) >= 0) {
+            z.timeSinceSeenFlesh = 0f;
+            z.setTarget(this);
+        }
+    }
+
     private boolean canStrike(IsoGameCharacter target) {
         if (melee == null || target.isDead() || target.getCurrentSquare() == null || target.getZi() != getZi()) return false;
         float reachSquared = target instanceof IsoPlayer ? 1.8f : melee.reachSquared();
@@ -563,8 +586,15 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
+        if (target == null && ranged != null && !isAsleep() && !breakingContact()) target = ranged.distantThreat();
         if (target != null || breakingContact() || pursuerCount > 0 && supplyRun.retiring()) supplyRun.interrupt();
         if (isOnBed() && !isAsleep() && !supplyRun.getUp()) return;
+        if (ranged != null && ranged.decide(target instanceof IsoZombie z ? z : null, player,
+                aggressor != null || breakingContact() || crossing != null || response == ThreatAssessment.Response.WITHDRAW,
+                response == ThreatAssessment.Response.SPLIT || threats.flanked() || threats.crowded())) {
+            clearSightSamples = 0;
+            return;
+        }
         if (aggressor == null && (breakingContact() || response == ThreatAssessment.Response.WITHDRAW)) {
             if (crossing != null) finishCrossing();
             escape((IsoZombie) target);

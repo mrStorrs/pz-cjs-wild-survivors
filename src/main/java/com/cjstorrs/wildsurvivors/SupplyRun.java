@@ -135,6 +135,7 @@ final class SupplyRun {
         double now = hours();
         OutingClothing.onCompleted(actor, now);
         OutingMelee.onCompleted(actor, now);
+        ResidentRanged.onCompleted(actor, now);
         startMeal(delivered);
     }
 
