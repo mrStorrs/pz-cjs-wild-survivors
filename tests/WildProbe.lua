@@ -5,9 +5,10 @@ Events.OnGameBoot.Add(function()
         setSandbox=function() SandboxVars.Zombies=6 end,
         onStart=function()
             local ticks,npc,x,y,zed=0
-            local travel,neutralTicks=0,0
+            local travel=0
             local player=getPlayer()
             local baseHealth,hitAt,deadAt
+            local raised,loweredAt=false,nil
             local function check()
                 ticks=ticks+1
                 if ticks==2 then
@@ -23,6 +24,7 @@ Events.OnGameBoot.Add(function()
                         end
                     end
                     assert(count==2,"population cap or spawn failed")
+                    player:setInvisible(false)
                     x=npc:getX()
                     y=npc:getY()
                     assert(npc:getPrimaryHandItem():getType()=="Hammer")
@@ -35,7 +37,8 @@ Events.OnGameBoot.Add(function()
                         zed:setHealth(0.6)
                         print("WILDPROBE walking and visible",travel)
                     elseif zed and zed:isDead() and not hitAt then
-                        player:setX(npc:getX()+0.25)
+                        local away=loweredAt and ticks-loweredAt<=75
+                        player:setX(npc:getX()+(away and 15 or 0.25))
                         player:setY(npc:getY())
                         player:setLastX(player:getX())
                         player:setLastY(player:getY())
@@ -46,10 +49,16 @@ Events.OnGameBoot.Add(function()
                             player:setGodMod(false)
                             baseHealth=player:getBodyDamage():getOverallBodyHealth()
                         end
-                        neutralTicks=neutralTicks+1
+                        local aiming=npc:getAnimationStateName()=="aim"
+                        if aiming then
+                            assert(not loweredAt,"recognized player triggered aim again")
+                            raised=true
+                        elseif raised and not loweredAt then
+                            loweredAt=ticks
+                        end
                         assert(player:getBodyDamage():getOverallBodyHealth()>=baseHealth,"unprovoked attack")
-                        if neutralTicks==120 then
-                            print("WILDPROBE neutral and kills zombie")
+                        if loweredAt and ticks-loweredAt>=180 then
+                            print("WILDPROBE raised, recognized and stayed neutral after killing zombie")
                             local weapon=player:getInventory():AddItem("Base.Hammer")
                             npc:Hit(weapon,player,0.01,false,1,false)
                             assert(not npc:isDead(),"test blow killed survivor")

@@ -18,6 +18,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private float rest;
     private float attackDelay;
     private float swing;
+    private int clearSightSamples;
+    private boolean recognizedPlayer;
     private String pose;
     boolean present = true;
 
@@ -129,18 +131,36 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         opponent = null;
     }
 
-    private void decide() {
+    private boolean seesPlayer(IsoPlayer player) {
+        if (player.isDead() || player.isInvisible() || player.getZi() != getZi()) return false;
+        float distance = DistToSquared(player);
+        if (distance > 12 * 12 || (distance > 2 * 2 && !isFacingObject(player, 0f))) return false;
+        var sight = LosUtil.lineClear(getCell(), getXi(), getYi(), getZi(), player.getXi(), player.getYi(), getZi(), false);
+        return sight == LosUtil.TestResults.Clear || sight == LosUtil.TestResults.ClearThroughOpenDoor
+                || sight == LosUtil.TestResults.ClearThroughWindow;
+    }
+
+    private void decide(IsoPlayer player) {
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : nearbyZombie();
         if (opponent != null && opponent != target) releaseOpponent();
+        if (!recognizedPlayer && target == null && seesPlayer(player)) {
+            // Three sightings on the existing decision timer span about one second.
+            if (++clearSightSamples < 3) {
+                faceLocationF(player.getX(), player.getY());
+                return;
+            }
+            recognizedPlayer = true;
+        }
+        clearSightSamples = 0;
         if (target != null && DistToSquared(target) <= 1.8f && reachable(target.getCurrentSquare())) {
             destination = null;
             faceLocationF(target.getX(), target.getY());
             if (attackDelay <= 0 && !target.isInvulnerable() && !target.isGodMod()) {
                 swing = 0.6f;
                 attackDelay = 1.5f;
-                if (target instanceof IsoPlayer player) {
-                    player.hitConsequences((HandWeapon) primaryHandItem, this, false, 0.34f, false);
+                if (target instanceof IsoPlayer victim) {
+                    victim.hitConsequences((HandWeapon) primaryHandItem, this, false, 0.34f, false);
                 } else {
                     IsoZombie zombie = (IsoZombie) target;
                     zombie.setAttackedBy(this);
@@ -182,14 +202,15 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         attackDelay -= dt;
         if (decision <= 0) {
             decision = 0.55f;
-            decide();
+            decide(player);
         }
         setLastX(getX());
         setLastY(getY());
         setSquare(getCurrentSquare());
         setTargetAlpha(0, getCurrentSquare().isCanSee(0) ? 1f : 0f);
         updateAlpha();
-        if (destination != null && swing <= 0) {
+        boolean walking = destination != null && clearSightSamples == 0;
+        if (walking && swing <= 0) {
             float dx = destination.getX() + 0.5f - getX();
             float dy = destination.getY() + 0.5f - getY();
             float distance = (float) Math.sqrt(dx * dx + dy * dy);
@@ -201,7 +222,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                 setNextY(getY() + dy * scale);
             }
         }
-        setMoving(destination != null);
-        animate(swing > 0 ? "melee" : destination != null ? "movement" : "idle");
+        setMoving(walking && destination != null);
+        animate(clearSightSamples > 0 ? "aim" : swing > 0 ? "melee" : destination != null ? "movement" : "idle");
     }
 }
