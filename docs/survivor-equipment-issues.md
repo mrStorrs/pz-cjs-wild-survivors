@@ -63,3 +63,5 @@ When giving ground, the survivor keeps facing the lead zombie. A flanking threat
 With at least two threats closer than 1.3 tiles, the survivor can shove the lead zombie if it is standing, in melee reach, and within 1.2 tiles. A shove staggers it without dealing weapon damage. The survivor waits at least three game-speed-adjusted seconds between shoves and at least 0.4 seconds after a shove before starting a melee swing.
 
 Switching attack targets lets other zombies continue their pursuit. A survivor tracks up to nine pursuers and can alert up to two nearby untargeted zombies per threat assessment. It releases remembered zombies when they die, lose their square, change target or floor, or move more than eight tiles away. Removing the survivor releases its remaining pursuers.
+
+A pursuing zombie can land a bite through its animation event, or after two consecutive combat decisions in bite range while attacking and facing the resident. Both paths use the same per-zombie recovery period. A staggered or toothless zombie cannot land the sustained-contact bite.

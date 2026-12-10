@@ -10,6 +10,7 @@ import zombie.VirtualZombieManager;
 @Exposer.LuaClass
 public final class KitingTrial {
     private static WildSurvivor actor;
+    private static boolean incomingVerified;
     private static final IsoZombie[] pack = new IsoZombie[4];
     private static final float[] lastHealth = new float[4];
     private static final boolean[] dead = new boolean[4];
@@ -70,7 +71,32 @@ public final class KitingTrial {
         System.out.println("KITETRIAL start "+trial+" at "+sq.getX()+","+sq.getY());
     }
 
+    private static void cleanup() {
+        for (int i=0;i<4;i++) if (!dead[i]) { pack[i].removeFromWorld(); pack[i].removeFromSquare(); }
+        if (!actor.isDead()) { actor.removeFromWorld(); actor.removeFromSquare(); }
+        actor=null;
+    }
+
+    private static int verifyIncoming(IsoPlayer player) throws Exception {
+        if (actor==null) {
+            start(player);
+            actor.setPrimaryHandItem(null);
+        }
+        actor.setPosition(lastX,lastY);
+        actor.setCurrentSquareFromPosition();
+        if (actor.getHealth()<2f) {
+            System.out.println("KITETRIAL stationary control bitten after "+frames+" ticks");
+            cleanup();
+            trial=0;
+            incomingVerified=true;
+        } else if (++frames>900) {
+            throw new AssertionError("four zombies could not hurt an unarmed resident standing still");
+        }
+        return 0;
+    }
+
     public static int tick(IsoPlayer player) throws Exception {
+        if (!incomingVerified) return verifyIncoming(player);
         if (actor==null) { start(player); return 0; }
         frames++;
         int killed=0, pursuing=0;
@@ -99,9 +125,7 @@ public final class KitingTrial {
         totalRetreat+=retreat; totalShoves+=shoves;
         System.out.printf("KITETRIAL result %d kills=%d hits=%d hp=%.2f shoves=%d retreat=%.2f pursuing=%d ticks=%d wins=%d%n",
                 trial,killed,hits,actor.getHealth(),shoves,retreat,maxPursuing,frames,wins);
-        for (int i=0;i<4;i++) if (!dead[i]) { pack[i].removeFromWorld(); pack[i].removeFromSquare(); }
-        if (!actor.isDead()) { actor.removeFromWorld(); actor.removeFromSquare(); }
-        actor=null;
+        cleanup();
         return trial<5 ? 0 : wins>=3 && totalShoves>0 && totalRetreat>1f ? 1 : -1;
     }
 }

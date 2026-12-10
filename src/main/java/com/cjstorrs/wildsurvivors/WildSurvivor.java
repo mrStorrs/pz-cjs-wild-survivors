@@ -19,6 +19,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private IsoPlayer aggressor;
     private final IsoZombie[] pursuers = new IsoZombie[9];
     private int pursuerCount;
+    private final byte[] biteRecovery = new byte[9];
+    private final boolean[] closingBite = new boolean[9];
     private final ThreatAssessment threats = new ThreatAssessment();
     private ThreatAssessment.Response response = ThreatAssessment.Response.ROUTINE;
     private IsoGridSquare escapeStep;
@@ -107,11 +109,22 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     @Override public void renderlast() {}
 
     public void receiveBite(IsoZombie zombie) {
-        if (present && !isDead() && DistToSquared(zombie) <= 1.69f && reachable(zombie.getCurrentSquare())) {
-            setAttackedBy(zombie);
-            applyDamage(0.28f);
-            zombie.setVariable("AttackDidDamage", true);
+        if (!present || isDead()) {
+            zombie.setTarget(null);
+            return;
         }
+        if (isInvulnerable() || isGodMod() || zombie.isNoTeeth() || DistToSquared(zombie) > 1.69f || !reachable(zombie.getCurrentSquare())) return;
+        int slot = pursuerSlot(zombie);
+        if (slot >= 0) {
+            if (biteRecovery[slot] > 0) return;
+            biteRecovery[slot] = 3;
+            closingBite[slot] = false;
+        } else if (zombie.getVariableBoolean("AttackDidDamage")) {
+            return;
+        }
+        setAttackedBy(zombie);
+        applyDamage(0.28f);
+        zombie.setVariable("AttackDidDamage", true);
         if (!present || isDead()) zombie.setTarget(null);
     }
 
@@ -174,7 +187,6 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     }
 
     private IsoZombie assessThreats() {
-        prunePursuers(false);
         int alerts = 0;
         threats.reset(getXi() + 0.5f - getX(), getYi() + 0.5f - getY());
         IsoZombie best = null;
@@ -196,8 +208,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                         visible = true;
                     }
                     if (z.getTarget() == this) {
-                        if (rememberPursuer(z)) z.timeSinceSeenFlesh = 0;
-                    } else if (alerts < 2 && z.getTarget() == null && dx*dx + dy*dy <= 2.25f && rememberPursuer(z)) {
+                        if (pursuerSlot(z) >= 0) z.timeSinceSeenFlesh = 0;
+                    } else if (alerts < 2 && z.getTarget() == null && dx*dx + dy*dy <= 2.25f && pursuerSlot(z) >= 0) {
                         z.timeSinceSeenFlesh = 0;
                         z.spotted(this, true);
                         alerts++;
@@ -244,20 +256,32 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         return best;
     }
 
-    private boolean rememberPursuer(IsoZombie zombie) {
-        for (int i = 0; i < pursuerCount; i++) if (pursuers[i] == zombie) return true;
-        if (pursuerCount == pursuers.length) return false;
-        pursuers[pursuerCount++] = zombie;
-        return true;
+    private int pursuerSlot(IsoZombie zombie) {
+        for (int i = 0; i < pursuerCount; i++) if (pursuers[i] == zombie) return i;
+        if (pursuerCount == pursuers.length) return -1;
+        pursuers[pursuerCount] = zombie;
+        biteRecovery[pursuerCount] = 0;
+        closingBite[pursuerCount] = false;
+        return pursuerCount++;
     }
 
     private void prunePursuers(boolean leaving) {
         for (int i = pursuerCount - 1; i >= 0; i--) {
             IsoZombie z = pursuers[i];
             if (!leaving && !z.isDead() && z.getCurrentSquare() != null && z.getTarget() == this
-                    && z.getZi() == getZi() && DistToSquared(z) <= 64f) continue;
+                    && z.getZi() == getZi() && DistToSquared(z) <= 64f) {
+                if (biteRecovery[i] > 0) biteRecovery[i]--;
+                // Non-player targets can remain in the bite state without a collision event.
+                boolean contact = biteRecovery[i] == 0 && z.isZombieAttacking(this) && DistToSquared(z) <= 0.72f*0.72f
+                        && !z.isStaggerBack() && !z.isOnFloor() && z.isFacingLocation(getX(), getY(), 0.4f);
+                if (contact && closingBite[i]) receiveBite(z);
+                closingBite[i] = contact && biteRecovery[i] == 0;
+                continue;
+            }
             if (z.getTarget() == this) z.setTarget(null);
             pursuers[i] = pursuers[--pursuerCount];
+            biteRecovery[i] = biteRecovery[pursuerCount];
+            closingBite[i] = closingBite[pursuerCount];
             pursuers[pursuerCount] = null;
         }
     }
@@ -295,7 +319,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             if (zombie.isDead()) {
                 zombie.Kill(getUseHandWeapon(), this);
                 zombie.die();
-            } else if (rememberPursuer(zombie)) {
+            } else if (pursuerSlot(zombie) >= 0) {
                 zombie.timeSinceSeenFlesh = 0f;
                 zombie.setTarget(this);
             }
@@ -303,6 +327,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     }
 
     private void decide(IsoPlayer player) {
+        prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
         if (!recognizedPlayer && target == null && seesPlayer(player)) {

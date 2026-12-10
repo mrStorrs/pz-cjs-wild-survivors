@@ -97,6 +97,17 @@ public final class ThreatGameProbe {
             for (int i=0;i<3;i++) spawn(npc,group,1,1,true);
             assess.invoke(npc);
             check(response.get(npc).toString().equals("WITHDRAW"),"nine closers failed to trigger withdrawal");
+            var overflow=spawn(npc,group,0,0,true);
+            overflow.setNoTeeth(false);
+            overflow.setVariable("AttackDidDamage",false);
+            var slots=WildSurvivor.class.getDeclaredField("pursuerCount"); slots.setAccessible(true);
+            check(slots.getInt(npc)==9,"pursuit table was not full");
+            npc.receiveBite(overflow);
+            float afterOverflow=npc.getHealth();
+            npc.receiveBite(overflow);
+            check(afterOverflow<health && npc.getHealth()==afterOverflow && slots.getInt(npc)==9,
+                    "overflow bite was lost, duplicated or grew pursuit table");
+            npc.setHealth(health);
             for (var z:group) { z.removeFromWorld(); z.removeFromSquare(); }
             group.clear();
             for (int[] offset : new int[][]{{2,0},{-2,0},{0,2},{0,-2}}) {

@@ -104,6 +104,20 @@ public final class MeleeGameProbe {
         pending.set(npc, zombie);
         npc.setPrimaryHandItem(wrench);
         check(pending.get(npc) == null, "weapon change kept pending strike");
+        float actorHealth = npc.getHealth();
+        npc.setInvulnerable(true);
+        npc.receiveBite(zombie);
+        check(npc.getHealth() == actorHealth, "invulnerable resident took a bite");
+        npc.setInvulnerable(false);
+        zombie.setNoTeeth(true);
+        npc.receiveBite(zombie);
+        check(npc.getHealth() == actorHealth, "toothless bite caused damage");
+        zombie.setNoTeeth(false);
+        npc.receiveBite(zombie);
+        float afterBite = npc.getHealth();
+        npc.receiveBite(zombie);
+        check(afterBite < actorHealth && npc.getHealth() == afterBite, "duplicate bite event applied damage twice");
+        npc.setHealth(actorHealth);
         npc.setPrimaryHandItem(original);
         return true;
     }
