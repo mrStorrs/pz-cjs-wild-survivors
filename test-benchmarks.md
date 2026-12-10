@@ -103,3 +103,18 @@ Compile `tests/ResidentSleepGameProbe.java`, `tests/SupplyRunGameProbe.java`, an
 The save phase took 174 seconds and covered the evening meal, a closed entrance, an interrupted bedtime, and returning after the wake time. The final Continue run took 60 seconds and checked the restored sleeper, a quiet zombie, window pounding, a blocked bedside exit, and the couch pose.
 
 A separate run with two residents and 48 additional zombies measured thread CPU time for whole native resident updates. At normal speed, p99 was 0.189 ms over 724 samples (control without resident sleep, 0.152 ms). At accelerated speed, p99 was 0.172 ms over 1,744 samples (control, 0.126 ms).
+
+## Resident ranged equipment trial
+
+Build the WildAudit fixture with `tests/RangedGameProbe.java` and the existing resident and supply-run probe classes. Load `tests/RangedGameProbe.lua` as the debug scenario in a disposable profile. Keep its `Lua/range-world.txt` marker across launches. Five fresh JVM launches exercised the initial save, Continue with both providers, Continue with Fletcher disabled, Continue with both disabled, and Continue with both restored. The fixture checked two saved residents, their equipped item IDs, ammunition and melee fallback. Look for `RANGEPROBE SAVE PASS`, `RANGEPROBE CONTINUE PASS` and `RANGEPROBE DORMANT PASS` in the corresponding runs.
+
+On Project Zomboid 42.22.2, a separate native encounter trial observed bow draw and release and pistol aim and fire in isometric and Viewpoint first-person views. A player crossing during the draw canceled it with all eight arrows retained. Forced misses and hits each consumed one arrow. A rush interrupted the pistol reload with all six spare rounds retained. Player position, facing, aim, equipment, ammunition and camera samples stayed stable across 730 isometric and 732 first-person resident updates. A separate obstructed sight-line trial also retained all eight arrows.
+
+A matched two-resident trial compared melee-equipped controls with bow- and pistol-equipped residents. CPU times cover the entire resident update. Frame intervals measure the game loop.
+
+| Speed | Updates per run | Frame intervals per run | Update CPU p99, control / ranged | Frame interval p99, control / ranged | Maximum interval, control / ranged |
+| --- | ---: | ---: | --- | --- | --- |
+| 1× | 724 | 361 | 0.177 / 0.195 ms | 20 / 20 ms | 20 / 21 ms |
+| 3× | 2,084 | 1,041 | 0.160 / 0.150 ms | 20 / 20 ms | 27 / 22 ms |
+
+With two residents and 48 additional zombies, whole-update thread CPU p99 was 0.214 ms at 1× (703 samples, maximum 0.316 ms) and 0.170 ms at 3× (2,084 samples, maximum 0.269 ms). The tested mod JAR had SHA-256 `cdb0ea5a3dea4f54dc9384bdc453df585d6397dae42fa17679ebeec5985a8470`.
