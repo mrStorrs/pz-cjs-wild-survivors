@@ -203,9 +203,16 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
 
     void walkTo(IsoGridSquare square) { destination = square; }
 
-    void lootPose(boolean performing) {
-        idlePose = performing ? "actions" : "idle";
-        if (performing) setVariable("PerformingAction", "Loot");
+    void actionPose(String action) {
+        idlePose = action != null ? "actions" : "idle";
+        String prop = "eat".equals(action) ? "Apple_Ground" : "drink".equals(action) ? "WaterBottle" : null;
+        if (!java.util.Objects.equals(overrideSecondaryHandModel, prop)) {
+            overrideSecondaryHandModel = prop;
+            resetEquippedHandsModels();
+        }
+        if ("eat".equals(action)) setVariable("FoodType", "EatSmall");
+        else clearVariable("FoodType");
+        if (action != null) setVariable("PerformingAction", action);
         else clearVariable("PerformingAction");
     }
 
