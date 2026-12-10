@@ -74,6 +74,11 @@ public final class CJSWildEncounters {
         double dx = (double)rx - player.getXi(), dy = (double)ry - player.getYi();
         if (dx*dx + dy*dy > 36*36) return null;
         boolean female = (Boolean)home.rawget("female");
+        if (ResidentSleep.pending(home, zombie.GameTime.getInstance().getWorldAgeHours())) {
+            var sleeping = ResidentSleep.savedSpot(home, player);
+            if (!usable(sleeping) || !loading && sleeping.isCanSee(player.getPlayerNum())) return null;
+            return new WildSurvivor(sleeping, home, female, true);
+        }
         for (int i = 0; i < RETURN_OFFSETS.length; i += 2) {
             var square = player.getCell().getGridSquare(rx + RETURN_OFFSETS[i], ry + RETURN_OFFSETS[i+1], 0);
             if (usable(square) && square.isOutside() && (loading || !square.isCanSee(player.getPlayerNum())))

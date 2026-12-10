@@ -31,6 +31,7 @@ final class SupplyRoute {
     private BuildingDef admittedTarget;
     private boolean followedInside;
     IsoObject cupboard;
+    boolean seekBed;
     boolean preferKitchen;
     private int fallbackEnd;
 
@@ -48,6 +49,7 @@ final class SupplyRoute {
         tail = 1;
         last = -1;
         cupboard = null;
+        seekBed = false;
         preferKitchen = false;
         fallbackEnd = -1;
         admittedTarget = null;
@@ -211,7 +213,8 @@ final class SupplyRoute {
             if (here == null) continue;
             var building = here.getBuildingDef();
             boolean atHome = home(building, homeX, homeY);
-            if (!outbound && atHome && entrance(here) && !protectedBuilding(building, player) && trace(tile))
+            if (seekBed && atHome && ResidentSleep.beside(here) != null && trace(tile)) return Search.FOUND;
+            if (!seekBed && !outbound && atHome && entrance(here) && !protectedBuilding(building, player) && trace(tile))
                 return Search.FOUND;
             if (outbound && building != null && !atHome && eligibleTarget(building, player)) {
                 boolean preferred = !preferKitchen || kitchen(here);
@@ -234,6 +237,7 @@ final class SupplyRoute {
                 var neighbor = actor.getCell().getGridSquare(nx, ny, 0);
                 if (neighbor == null || !neighbor.isSolidFloor() || !neighbor.isFree(false)) continue;
                 var other = neighbor.getBuildingDef();
+                if (seekBed && !home(other, homeX, homeY)) continue;
                 if (other != building && (!mayEnter(actor, player, building, other, homeX, homeY, outbound)
                         || !(here.getDoorTo(neighbor) instanceof IsoDoor door) || !approachable(door))) continue;
                 if (!canCross(actor, here, neighbor, DX[dir], DY[dir])) continue;

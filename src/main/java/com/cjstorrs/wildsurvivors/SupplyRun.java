@@ -6,11 +6,12 @@ import zombie.iso.IsoDirections;
 import zombie.iso.IsoGridSquare;
 
 final class SupplyRun {
-    enum Phase { IDLE, HOME, OUT, RUMMAGE, BACK, UNPACK, MEAL_SPOT, EAT, DRINK, INTERRUPTED, EMPTY }
+    enum Phase { IDLE, HOME, OUT, RUMMAGE, BACK, UNPACK, SLEEP_HOME, BED, MEAL_SPOT, EAT, DRINK, INTERRUPTED, EMPTY }
     private static final IsoDirections[] MEAL_DIRECTIONS = {IsoDirections.N, IsoDirections.E, IsoDirections.S, IsoDirections.W};
     private final WildSurvivor actor;
     private SupplyRoute route;
     private HomeSecurity security;
+    private final ResidentSleep sleep;
     private Phase phase = Phase.IDLE;
     private boolean planning;
     private float lastX, lastY;
@@ -22,6 +23,7 @@ final class SupplyRun {
 
     SupplyRun(WildSurvivor actor) {
         this.actor = actor;
+        sleep = new ResidentSleep(actor);
         Object scheduled = actor.home.rawget("nextOutingHour");
         nextAttempt = Math.max(hours() + 0.08, scheduled instanceof Double due ? due : 0);
     }
@@ -30,16 +32,31 @@ final class SupplyRun {
 
     void unload() {
         security = null;
+        sleep.releaseBed();
         mealSpot = null;
         route = null;
         phase = Phase.IDLE;
     }
+
+    boolean retiring() { return actor.isAsleep() || phase == Phase.SLEEP_HOME || phase == Phase.BED; }
+
+    boolean getUp() { return sleep.getUp(); }
+
+    void resumeSleep(IsoGridSquare square) { sleep.resume(square); }
+
+    void wakeForPounding(zombie.characters.IsoZombie zombie) { sleep.wakeForPounding(zombie); }
 
     void interrupt() {
         if (security != null) {
             security = null;
             actor.actionPose(null);
             actor.walkTo(null);
+        }
+        if (retiring()) {
+            rest(0.25);
+            if (actor.isAsleep()) sleep.wake(true);
+            else sleep.postpone(0.25);
+            return;
         }
         if (phase == Phase.IDLE || phase == Phase.INTERRUPTED) return;
         if (mealSpot != null) {
@@ -56,6 +73,7 @@ final class SupplyRun {
     private void search(Phase next) {
         if (route == null) route = new SupplyRoute();
         route.begin(actor.getCurrentSquare());
+        route.seekBed = next == Phase.BED;
         if (next == Phase.OUT) route.preferKitchen = lowSupplies();
         phase = next;
         planning = true;
@@ -185,7 +203,17 @@ final class SupplyRun {
             actor.walkTo(null);
         }
         if (actor.homeX == Integer.MIN_VALUE || actor.homeY == Integer.MIN_VALUE || player.getCurrentSquare() == null) return false;
-        if ((phase == Phase.IDLE || phase == Phase.INTERRUPTED) && hours() < nextAttempt) return false;
+        double now = hours();
+        if (actor.isAsleep()) return sleep.resting(player, now);
+        if (retiring() && !sleep.due(now)) {
+            rest(0.25);
+            return false;
+        }
+        if (phase == Phase.IDLE && !actor.pursued() && sleep.due(now)) {
+            search(Phase.SLEEP_HOME);
+            actor.walkTo(null);
+        }
+        if ((phase == Phase.IDLE || phase == Phase.INTERRUPTED) && now < nextAttempt) return false;
         if (phase == Phase.IDLE) {
             search(Phase.HOME);
             actor.walkTo(null);
@@ -219,6 +247,7 @@ final class SupplyRun {
             if (result == SupplyRoute.Search.LOOKING) return true;
             planning = false;
             if (result == SupplyRoute.Search.FAILED) {
+                if (retiring()) sleep.postpone(0.5);
                 if (phase == Phase.EMPTY) blocked();
                 else rest(0.5);
                 return false;
@@ -233,6 +262,30 @@ final class SupplyRun {
             return true;
         }
         switch (phase) {
+            case SLEEP_HOME -> {
+                var building = actor.getCurrentSquare().getBuildingDef();
+                if (!SupplyRoute.home(building, actor.homeX, actor.homeY) || SupplyRoute.protectedBuilding(building, player)
+                        || building.isHasBeenVisited() && !Boolean.TRUE.equals(actor.home.rawget("supplyHomeEstablished"))) {
+                    sleep.postpone(1);
+                    rest(0.5);
+                    return true;
+                }
+                actor.home.rawset("supplyHomeEstablished", true);
+                if (HomeSecurity.closeHomeDoor(actor, player)) search(Phase.BED);
+                else {
+                    sleep.postpone(0.25);
+                    rest(0.25);
+                }
+            }
+            case BED -> {
+                var here = actor.getCurrentSquare();
+                var bed = ResidentSleep.beside(here);
+                rest(0.25);
+                if (bed != null && SupplyRoute.home(here.getBuildingDef(), actor.homeX, actor.homeY)
+                        && !SupplyRoute.protectedBuilding(here.getBuildingDef(), player))
+                    sleep.begin(bed, now);
+                else sleep.postpone(0.5);
+            }
             case HOME -> {
                 var building = actor.getCurrentSquare().getBuildingDef();
                 if (building == player.getCurrentSquare().getBuildingDef() && !Boolean.TRUE.equals(actor.home.rawget("supplyHomeEstablished"))) {

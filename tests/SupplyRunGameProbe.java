@@ -222,7 +222,11 @@ public class SupplyRunGameProbe {
             }
         }
         if (returnSquare==null) throw new IllegalStateException("Home entrance is missing");
-        first=placeAt(best,returnSquare,0);
+        return placeFirst(best,returnSquare);
+    }
+
+    static WildSurvivor placeFirst(IsoGridSquare door, IsoGridSquare outside) throws Exception {
+        first=placeAt(door,outside,0);
         return first;
     }
 

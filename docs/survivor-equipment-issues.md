@@ -14,7 +14,7 @@ Every outfit has the same four starting weapon choices. A separate roll gives th
 
 ## 2. Remember the resident and their equipment
 
-New encounters take place outdoors near buildings. Each 32 × 32 tile sector can have one resident, assigned to a building in that sector. When you come within 36 tiles of their original outdoor encounter spot, the resident can return there or on an adjacent square. During play, the ten-minute encounter check waits for an open outdoor square out of sight. Continue can restore nearby residents in view. Up to two residents can be active at once.
+New encounters take place outdoors near buildings. Each 32 × 32 tile sector can have one resident, assigned to a building in that sector. When you come within 36 tiles of their original outdoor encounter spot, the resident can return there or on an adjacent square. During play, the ten-minute encounter check waits for an open outdoor square out of sight. A resident still asleep returns to their saved furniture when the bedside is available. Continue can restore nearby residents in view. Up to two residents can be active at once.
 
 Leaving the area and using Continue preserve a resident’s health, appearance, clothing colors, inventory, held and attached equipment, weapon parts, and ammunition. Unloaded residents run no AI. A dead resident’s home stays vacant. If a required item mod is missing or a record is unreadable, that resident stays absent and the save retains the record. Restore the missing mod and reload the world to retry.
 
@@ -95,6 +95,14 @@ Each resident keeps up to three food servings and three drink servings at home. 
 Unpacking replenishes whichever stock is lower. When both are equal, the outing count breaks the tie. A kitchen cupboard supplies two servings and another eligible cupboard supplies one, up to the storage limit. These supplies are recorded with the resident and leave world containers and player inventory untouched.
 
 After unpacking, the resident looks for a free adjacent tile in the same room to eat an apple or drink from a bottle. If there is no suitable tile, the supplies stay at home. Finishing the animation spends one serving. A threat, unloading the area or using Continue during the meal preserves the delivery and the unspent serving.
+
+## 12. Sleeping at home
+
+Each home has a regular bedtime between 20:30 and 23:30 and a morning wake time between 06:30 and 09:30. Each completed outing since the last full night brings bedtime forward by half an hour, up to one hour. High fatigue can also bring bedtime forward by an hour. Residents finish their current outing and meal before turning in. Pursuit delays the trip home.
+
+The resident closes the entrance and looks for a reachable ground-floor bed or couch in their own home. If the route or furniture is unavailable, they retry later. The same player housing protections apply as for home security. Sleep persists across unloading and Continue. When the resident returns after their scheduled wake time, they resume daytime activity.
+
+An approaching threat or a zombie pounding a bedroom window or its barricade can wake the resident early. A quiet zombie outside a closed window leaves them asleep. If the bedside is occupied, the resident waits for a clear square before standing.
 
 ## 13. Securing the home after a supply run
 
