@@ -4,7 +4,9 @@ import zombie.GameTime;
 import zombie.characters.*;
 import zombie.core.random.Rand;
 import zombie.core.skinnedmodel.visual.*;
+import zombie.inventory.InventoryItem;
 import zombie.inventory.types.HandWeapon;
+import zombie.inventory.types.WeaponType;
 import zombie.iso.*;
 
 public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisual {
@@ -12,6 +14,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private final ItemVisuals clothes = new ItemVisuals();
     private IsoPlayer aggressor;
     private IsoZombie opponent;
+    private IsoGameCharacter pendingStrike;
+    private float windup;
+    private MeleeProfile melee;
     private IsoGridSquare destination;
     private float decision;
     private float rest;
@@ -36,17 +41,32 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         visual.dressInNamedOutfit(StartingLoadout.outfit(Rand::Next), clothes);
         getWornItems().setFromItemVisuals(clothes);
         getWornItems().addItemsToItemContainer(getInventory());
-        // The public equip setter fires player-only inventory listeners.
-        primaryHandItem = getInventory().AddItem(StartingLoadout.weapon(Rand::Next));
-        primaryHandItem.setEquipParent(this);
-        setUseHandWeapon((HandWeapon) primaryHandItem);
+        setPrimaryHandItem(getInventory().AddItem(StartingLoadout.weapon(Rand::Next)));
         setShootable(true);
         setHealth(2);
-        setVariable("Weapon", "1handed");
         setVariable("CombatSpeed", 1f);
         setVariable("WalkSpeed", 1f);
         setSceneCulled(false);
         animate("idle");
+    }
+
+    @Override public void setPrimaryHandItem(InventoryItem item) {
+        if (primaryHandItem == item) return;
+        // The vanilla setter calls player-only Lua listeners; this actor owns its own equipment.
+        setEquipParent(primaryHandItem, item, item != getSecondaryHandItem());
+        primaryHandItem = item;
+        HandWeapon weapon = item instanceof HandWeapon held ? held : null;
+        setUseHandWeapon(weapon);
+        pendingStrike = null;
+        melee = null;
+        WeaponType type = weapon == null ? WeaponType.UNARMED : WeaponType.getWeaponType(weapon);
+        if (weapon != null && weapon.isMelee() && !weapon.isRanged() && type != WeaponType.THROWING) {
+            melee = MeleeProfile.fromStats(weapon.getMaxDamage(), weapon.getMaxRange(this) * weapon.getRangeMod(this),
+                    Math.max(weapon.getMinimumSwingTime(), weapon.getSwingTime()) * weapon.getSpeedMod(this),
+                    weapon.getBaseSpeed());
+        }
+        setVariable("Weapon", type.getType());
+        resetEquippedHandsModels();
     }
 
     // The vanilla overlay handles player speech and assumes a network AI even in debug single player.
@@ -80,6 +100,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         emitter.unregister();
         setSceneCulled(true);
         releaseOpponent();
+        pendingStrike = null;
         aggressor = null;
         destination = null;
         super.removeFromWorld();
@@ -139,6 +160,37 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                 || sight == LosUtil.TestResults.ClearThroughWindow;
     }
 
+    private boolean canStrike(IsoGameCharacter target) {
+        if (melee == null || target.isDead() || target.getCurrentSquare() == null || target.getZi() != getZi()) return false;
+        float reachSquared = target instanceof IsoPlayer ? 1.8f : melee.reachSquared();
+        if (DistToSquared(target) > reachSquared) return false;
+        IsoGridSquare square = target.getCurrentSquare();
+        if (Math.abs(getXi() - square.getX()) <= 1 && Math.abs(getYi() - square.getY()) <= 1) return reachable(square);
+        return !LosUtil.lineClearCollide(square.getX(), square.getY(), square.getZ(), getXi(), getYi(), getZi(), false);
+    }
+
+    private void landStrike() {
+        IsoGameCharacter target = pendingStrike;
+        pendingStrike = null;
+        if (!canStrike(target) || target.isInvulnerable() || target.isGodMod()) return;
+        var forward = getForwardDirection();
+        if (forward.x * (target.getX() - getX()) + forward.y * (target.getY() - getY()) < 0f) return;
+        if (target instanceof IsoPlayer victim) {
+            victim.hitConsequences(getUseHandWeapon(), this, false, 0.34f, false);
+        } else {
+            IsoZombie zombie = (IsoZombie) target;
+            zombie.setAttackedBy(this);
+            zombie.applyDamage(melee.damage(Rand.Next(0f, 1f)));
+            if (zombie.isDead()) {
+                zombie.Kill(getUseHandWeapon(), this);
+                zombie.die();
+            } else {
+                opponent = zombie;
+                zombie.setTarget(this);
+            }
+        }
+    }
+
     private void decide(IsoPlayer player) {
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : nearbyZombie();
@@ -152,26 +204,14 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             recognizedPlayer = true;
         }
         clearSightSamples = 0;
-        if (target != null && DistToSquared(target) <= 1.8f && reachable(target.getCurrentSquare())) {
+        if (target != null && canStrike(target)) {
             destination = null;
             faceLocationF(target.getX(), target.getY());
-            if (attackDelay <= 0 && !target.isInvulnerable() && !target.isGodMod()) {
-                swing = 0.6f;
-                attackDelay = 1.5f;
-                if (target instanceof IsoPlayer victim) {
-                    victim.hitConsequences((HandWeapon) primaryHandItem, this, false, 0.34f, false);
-                } else {
-                    IsoZombie zombie = (IsoZombie) target;
-                    zombie.setAttackedBy(this);
-                    zombie.applyDamage(0.34f);
-                    if (zombie.isDead()) {
-                        zombie.Kill((HandWeapon) primaryHandItem, this);
-                        zombie.die();
-                    } else {
-                        opponent = zombie;
-                        zombie.setTarget(this);
-                    }
-                }
+            if (attackDelay <= 0 && pendingStrike == null && !target.isInvulnerable() && !target.isGodMod()) {
+                attackDelay = target instanceof IsoPlayer ? 1.5f : melee.recovery();
+                swing = Math.min(0.6f, attackDelay);
+                windup = swing / 3f;
+                pendingStrike = target;
             }
             return;
         }
@@ -199,6 +239,10 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         rest -= dt;
         swing -= dt;
         attackDelay -= dt;
+        if (pendingStrike != null) {
+            windup -= dt;
+            if (windup <= 0) landStrike();
+        }
         if (decision <= 0) {
             decision = 0.55f;
             decide(player);

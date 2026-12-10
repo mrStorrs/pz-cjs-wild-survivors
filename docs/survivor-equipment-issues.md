@@ -26,4 +26,14 @@ Progress from melee to a Fletcher bow, then more rarely to a compatible suppress
 
 Deliver bows first. Verify aiming, misses, ammunition consumption, and switching to melee when crowded or empty. Deliver pistols after the bow milestone. Verify suppressor fit, magazine compatibility and the equipped weapon's configured sound. Recognition must never fire a shot. Hold fire when the player is between the survivor and the zombie.
 
-The current NPC melee attack passes a constant 0.34 damage. Validate the combat path for each weapon class before treating equipment changes as damage upgrades.
+## 5. Melee damage against zombies
+
+A survivor’s equipped melee weapon determines damage, reach, and recovery time against zombies. The weapon’s maximum damage selects its tier. These hit counts assume a full-health zombie on Normal toughness.
+
+| Weapon maximum damage | Successful hits to kill |
+| --- | --- |
+| Below 0.8 | 3–4 |
+| 0.8 to below 1.6 | 2–3 |
+| 1.6 or higher | 1–2, with a 10% chance of a one-hit kill |
+
+Each hit uses the zombie’s remaining health, including damage already dealt by a player. If the target moves out of reach, behind the attacker, or behind a barrier during the swing, the strike misses. Changing the held item cancels a pending strike. Empty hands, ranged weapons, and throwing weapons are ineligible for melee damage. Retaliation against a player retains the existing 0.34 damage input and 1.5-second recovery.

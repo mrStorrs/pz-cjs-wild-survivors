@@ -2,7 +2,10 @@
 Events.OnGameBoot.Add(function()
     debugScenarios.WildProbe = {
         name="Wild probe",forceLaunch=true,startLoc={x=10835,y=10144,z=0},
-        setSandbox=function() SandboxVars.Zombies=6 end,
+        setSandbox=function()
+            SandboxVars.Zombies=6
+            SandboxVars.ZombieLore.Toughness=2
+        end,
         onStart=function()
             local ticks,npc,x,y,zed=0
             local chosenWeapon
@@ -38,7 +41,13 @@ Events.OnGameBoot.Add(function()
                     travel=math.max(travel,math.abs(npc:getX()-x)+math.abs(npc:getY()-y))
                     if not zed and ticks>=120 and travel>0.2 then
                         assert(npc:hasActiveModel(),"missing human model")
-                        zed=addZombiesInOutfit(npc:getX(),npc:getY(),0,1,"Farmer",50):get(0)
+                        if MeleeGameProbe then
+                            zed=MeleeGameProbe.spawnNormal(npc)
+                            assert(MeleeGameProbe.verify(npc,zed,player),"melee probe failed")
+                            print("WILDPROBE equip, miss, cover, mixed health PASS")
+                        else
+                            zed=addZombiesInOutfit(npc:getX(),npc:getY(),0,1,"Farmer",50):get(0)
+                        end
                         zed:setHealth(0.6)
                         print("WILDPROBE walking and visible",travel)
                     elseif zed and (baseHealth or zed:isDead()) and not hitAt then
