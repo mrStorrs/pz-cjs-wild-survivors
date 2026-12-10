@@ -33,6 +33,7 @@ public final class MeleeGameProbe {
     }
 
     public static boolean verify(WildSurvivor npc, IsoZombie zombie, IsoPlayer player) throws Exception {
+        if (!ThreatGameProbe.verify(npc, player)) return false;
         var original = npc.getPrimaryHandItem();
         var hammer = (HandWeapon) npc.getInventory().AddItem("Base.Hammer");
         var wrench = (HandWeapon) npc.getInventory().AddItem("Base.Wrench");

@@ -37,3 +37,19 @@ A survivor’s equipped melee weapon determines damage, reach, and recovery time
 | 1.6 or higher | 1–2, with a 10% chance of a one-hit kill |
 
 Each hit uses the zombie’s remaining health, including damage already dealt by a player. If the target moves out of reach, behind the attacker, or behind a barrier during the swing, the strike misses. Changing the held item cancels a pending strike. Empty hands, ranged weapons, and throwing weapons are ineligible for melee damage. Retaliation against a player retains the existing 0.34 damage input and 1.5-second recovery.
+
+## 6. Responding to nearby zombies
+
+Every 0.55 game-speed-adjusted seconds, a loaded survivor without a player aggressor checks up to 49 same-floor squares (7 × 7), inspecting up to six moving occupants per square. A visible zombie less than four tiles away counts if it is closing, targeting the survivor, or within 1.5 tiles. To estimate which threat will arrive first, the survivor treats runners and sprinters as moving 2.5 times as fast as shamblers.
+
+Each counted zombie adds one point of pressure. Health below 1.2, endurance below 0.35, or fatigue above 0.7 adds two points total. Having at most one usable adjacent escape square adds another two. The survivor checks the eight neighboring squares for reachable, open floor and clearance from approaching zombies.
+
+| Situation | Survivor behavior |
+| --- | --- |
+| No counted zombies | Continues its routine, including ordinary wandering, rest, and player recognition. |
+| 1–2 points | Steps toward the priority zombie and swings when it is in reach. Approaches from separated directions trigger kiting instead. |
+| 3–5 points, or flanked at lower pressure | Kites by stepping toward the clearest exit when flanked, recovering from a swing, or out of reach. Otherwise holds position and can swing. |
+| 6–8 points | Tries to split the group by stepping sideways or away. It favors lateral movement among safe sideways and backward steps. |
+| 9 or more points | Withdraws one step toward the clearest exit, breaking ties in favor of moving away from the priority zombie. |
+
+Each escape decision selects one neighboring square. If no suitable sideways or backward step exists for splitting, the survivor uses the clearest exit. If there is no usable exit at all, a survivor trying to make space holds position and may defend itself against a target already in reach.
