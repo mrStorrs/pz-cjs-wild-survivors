@@ -155,6 +155,9 @@ public final class SecurityGameProbe {
         polygon.y3=polygon.y4=parkedAt.getY()+.9f;
         car.polyDirty=false;
         if(!parkedAt.getChunk().vehicles.contains(car)) parkedAt.getChunk().vehicles.add(car);
+        var destination = field(WildSurvivor.class, "destination");
+        Object savedDestination = destination.get(actor);
+        destination.set(actor, null);
         try {
             check(parkedAt.isVehicleIntersecting(),"test vehicle missing from exterior chunk");
             check(method(job.getClass(),"exit",IsoGridSquare.class).invoke(null,tile)==null,
@@ -171,6 +174,7 @@ public final class SecurityGameProbe {
             check(!(boolean)method(job.getClass(),"advance",WildSurvivor.class,IsoPlayer.class).invoke(pending,actor,player)
                     && !guardWindow.isBarricaded(),"blocked last exit did not prevent barricading");
         } finally {
+            destination.set(actor, savedDestination);
             car.permanentlyRemove();
             parkedAt.getChunk().vehicles.remove(car);
             actor.setPosition(tile.getX()+.5f,tile.getY()+.5f,0); actor.setCurrentSquareFromPosition();
