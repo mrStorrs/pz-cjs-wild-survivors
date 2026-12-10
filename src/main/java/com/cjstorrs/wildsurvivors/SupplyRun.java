@@ -93,6 +93,7 @@ final class SupplyRun {
         Object previous = actor.home.rawget("completedOutings");
         double delivered = previous instanceof Double n ? n : 0;
         actor.home.rawset("completedOutings", delivered + 1);
+        OutingClothing.onCompleted(actor, hours());
     }
 
     boolean calm(IsoPlayer player) {

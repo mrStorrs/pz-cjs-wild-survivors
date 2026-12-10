@@ -20,7 +20,9 @@ Leaving the area and using Continue preserve a resident’s health, appearance, 
 
 ## 3. Change clothing after simulated supply runs
 
-At home after a successful outing, try a 25% chance to replace one useful clothing item, capped at one change per three in-game days. Respect clothing slots, weather, and recognizable outfits. Interrupted runs earn no roll. Never inspect or remove world loot. Record completion once.
+After a resident finishes unpacking a successful supply run at home, they have a 25% chance to replace one worn garment. Each outing counts once, even if the roll fails. Interrupted runs give no roll. A successful change starts a 72-in-game-hour cooldown that carries through Continue.
+
+The resident tries ordinary trousers first, then shoes, then socks. A garment already in the preferred style and in full condition is skipped. For example, below 10 °C the resident prefers padded trousers, and in precipitation they prefer wellies if they reach the footwear slot. Uniform pieces such as firefighter trousers and army boots stay equipped. Replacements keep the original tint when the new garment supports it. The resident exchanges the item in their own inventory without taking world loot.
 
 ## 4. Upgrade weapons at home
 
