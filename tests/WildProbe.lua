@@ -5,6 +5,7 @@ Events.OnGameBoot.Add(function()
         setSandbox=function() SandboxVars.Zombies=6 end,
         onStart=function()
             local ticks,npc,x,y,zed=0
+            local chosenWeapon
             local travel=0
             local player=getPlayer()
             local baseHealth,hitAt,deadAt
@@ -27,7 +28,11 @@ Events.OnGameBoot.Add(function()
                     player:setInvisible(false)
                     x=npc:getX()
                     y=npc:getY()
-                    assert(npc:getPrimaryHandItem():getType()=="Hammer")
+                    chosenWeapon=npc:getPrimaryHandItem()
+                    local supported={Hammer=true,Wrench=true,RollingPin=true,Nightstick=true}
+                    assert(supported[chosenWeapon:getType()],"unsupported weapon")
+                    assert(npc:getWornItems():size()>0,"empty outfit")
+                    assert(npc:getVariableString("Weapon")=="1handed","incorrect weapon pose")
                     print("WILDPROBE spawned",x,y)
                 elseif npc then
                     travel=math.max(travel,math.abs(npc:getX()-x)+math.abs(npc:getY()-y))
@@ -36,7 +41,7 @@ Events.OnGameBoot.Add(function()
                         zed=addZombiesInOutfit(npc:getX(),npc:getY(),0,1,"Farmer",50):get(0)
                         zed:setHealth(0.6)
                         print("WILDPROBE walking and visible",travel)
-                    elseif zed and zed:isDead() and not hitAt then
+                    elseif zed and (baseHealth or zed:isDead()) and not hitAt then
                         local away=loweredAt and ticks-loweredAt<=75
                         player:setX(npc:getX()+(away and 15 or 0.25))
                         player:setY(npc:getY())
@@ -66,6 +71,7 @@ Events.OnGameBoot.Add(function()
                         end
                     elseif hitAt and not deadAt then
                         if player:getBodyDamage():getOverallBodyHealth()<baseHealth then
+                            assert(npc:getPrimaryHandItem()==chosenWeapon,"weapon rerolled")
                             print("WILDPROBE retaliated")
                             npc:setHealth(0)
                             deadAt=ticks
