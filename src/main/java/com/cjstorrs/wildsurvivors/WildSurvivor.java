@@ -19,6 +19,13 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private IsoPlayer aggressor;
     private final IsoZombie[] pursuers = new IsoZombie[9];
     private int pursuerCount;
+    private final byte[] hiddenSamples = new byte[9];
+    private int recoverySamples;
+    private int sightCursor;
+    private IsoGridSquare sprintThrough;
+    private boolean sprinting;
+    private int escapeDX, escapeDY;
+    private final int homeX, homeY;
     private final byte[] biteRecovery = new byte[9];
     private final boolean[] closingBite = new boolean[9];
     private final ThreatAssessment threats = new ThreatAssessment();
@@ -46,6 +53,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     WildSurvivor(IsoGridSquare square, KahluaTable home, boolean female, boolean restore) {
         super(square.getCell(), square.getX(), square.getY(), square.getZ());
         this.home = home;
+        homeX = home.rawget("homeX") instanceof Number x ? x.intValue() : Integer.MIN_VALUE;
+        homeY = home.rawget("homeY") instanceof Number y ? y.intValue() : Integer.MIN_VALUE;
         // The base constructor registers three audio emitters globally. Ambient actors are silent.
         emitter.unregister();
         descriptor = new SurvivorDesc(false);
@@ -262,14 +271,19 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         pursuers[pursuerCount] = zombie;
         biteRecovery[pursuerCount] = 0;
         closingBite[pursuerCount] = false;
+        hiddenSamples[pursuerCount] = 0;
         return pursuerCount++;
     }
 
     private void prunePursuers(boolean leaving) {
+        if (sightCursor >= pursuerCount) sightCursor = 0;
+        int firstSight = sightCursor;
+        sightCursor += 2;
         for (int i = pursuerCount - 1; i >= 0; i--) {
             IsoZombie z = pursuers[i];
             if (!leaving && !z.isDead() && z.getCurrentSquare() != null && z.getTarget() == this
-                    && z.getZi() == getZi() && DistToSquared(z) <= 64f) {
+                    && z.getZi() == getZi() && DistToSquared(z) <= (breakingContact() ? 24*24f : 64f)
+                    && (i < firstSight || i >= firstSight+2 || !lostBehindCover(i, z))) {
                 if (biteRecovery[i] > 0) biteRecovery[i]--;
                 // Non-player targets can remain in the bite state without a collision event.
                 boolean contact = biteRecovery[i] == 0 && z.isZombieAttacking(this) && DistToSquared(z) <= 0.72f*0.72f
@@ -282,8 +296,103 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             pursuers[i] = pursuers[--pursuerCount];
             biteRecovery[i] = biteRecovery[pursuerCount];
             closingBite[i] = closingBite[pursuerCount];
+            hiddenSamples[i] = hiddenSamples[pursuerCount];
             pursuers[pursuerCount] = null;
         }
+    }
+
+    boolean breakingContact() { return recoverySamples > 0; }
+
+    private boolean lostBehindCover(int slot, IsoZombie zombie) {
+        if (!breakingContact()) return false;
+        if (blockedSight(zombie, getCurrentSquare())) return ++hiddenSamples[slot] >= 2;
+        hiddenSamples[slot] = 0;
+        return false;
+    }
+
+    private boolean blockedSight(IsoZombie zombie, IsoGridSquare square) {
+        return LosUtil.lineClear(getCell(), zombie.getXi(), zombie.getYi(), getZi(),
+                square.getX(), square.getY(), getZi(), false) == LosUtil.TestResults.Blocked;
+    }
+
+    private boolean fleeTile(IsoGridSquare from, IsoGridSquare to, int dx, int dy) {
+        if (to == null || !to.isSolidFloor() || !to.isFree(false)
+                || from.testCollideAdjacent(this, dx, dy, 0)) return false;
+        var building = to.getBuilding();
+        return building == null || building.getDef() == null || building.getDef().getX() != homeX
+                || building.getDef().getY() != homeY || building == getCurrentSquare().getBuilding();
+    }
+
+    private void escape(IsoZombie threat) {
+        backpedaling = false;
+        clearSightSamples = 0;
+        destination = sprintThrough = null;
+        sprinting = false;
+        if (threat == null && pursuerCount == 0) {
+            pendingStrike = null;
+            --recoverySamples;
+            return;
+        }
+        recoverySamples = 10;
+        if (threat == null) {
+            for (int i = 0; i < pursuerCount; i++)
+                if (threat == null || DistToSquared(pursuers[i]) < DistToSquared(threat)) threat = pursuers[i];
+        }
+        var here = getCurrentSquare();
+        float awayX = getX() - threat.getX(), awayY = getY() - threat.getY();
+        float length = Math.max(.1f, (float)Math.hypot(awayX, awayY));
+        float best = -Float.MAX_VALUE;
+        int checkedSight = 0;
+        int awayDir = Math.floorMod(Math.round((float)(Math.atan2(awayY,awayX) * 4 / Math.PI)),8);
+        for (int n = 0; n < 8; n++) {
+            int dir = (awayDir + (n%2==0 ? -n/2 : (n+1)/2)) & 7;
+            int dx = ThreatAssessment.DX[dir], dy = ThreatAssessment.DY[dir];
+            float clearance = threats.clearance(dir);
+            if (clearance < 1.44f) continue;
+            float unit = dx*dy == 0 ? 1f : .7071f;
+            float score = unit*(dx*awayX+dy*awayY)/length*4f + Math.min(9f,clearance)*.2f
+                    + unit*(dx*escapeDX+dy*escapeDY)*.3f;
+            if (homeX != Integer.MIN_VALUE && DistToSquared(homeX+.5f, homeY+.5f) < 100f
+                    && dx*(homeX-getX())+dy*(homeY-getY()) > 0) score -= 3f;
+            boolean checkSight = checkedSight < 3 && length <= 6f;
+            if (score + (checkSight ? 7f : 1f) <= best) continue;
+            var first = getCell().getGridSquare(getXi()+dx,getYi()+dy,getZi());
+            if (!fleeTile(here,first,dx,dy)) continue;
+            var second = getCell().getGridSquare(first.getX()+dx,first.getY()+dy,getZi());
+            if (!safeSecondStep(clearance,dx*dy!=0) || !fleeTile(first,second,dx,dy)) second = null;
+            if (second != null) score += 1f;
+            if (checkSight) {
+                checkedSight++;
+                if (blockedSight(threat,second == null ? first : second)) score += 6f;
+            }
+            if (score <= best || first.isVehicleIntersecting()) continue;
+            best = score;
+            destination = first;
+            sprintThrough = second == null || second.isVehicleIntersecting() ? null : second;
+        }
+        if (destination != null) {
+            pendingStrike = null;
+            swing = 0;
+            escapeDX = destination.getX() - getXi();
+            escapeDY = destination.getY() - getYi();
+            sprinting = true;
+        } else if (canStrike(threat)) {
+            prepareStrike(threat);
+        }
+    }
+
+    // Leave room for the entire second stride, even when the closest threat is directly ahead.
+    static boolean safeSecondStep(float firstClearanceSquared, boolean diagonal) {
+        return firstClearanceSquared >= (diagonal ? 6.84f : 4.85f);
+    }
+
+    private void prepareStrike(IsoGameCharacter target) {
+        faceLocationF(target.getX(), target.getY());
+        if (attackDelay > 0 || pendingStrike != null || target.isInvulnerable() || target.isGodMod()) return;
+        attackDelay = target instanceof IsoPlayer ? 1.5f : melee.recovery();
+        swing = Math.min(0.6f, attackDelay);
+        windup = swing / 3f;
+        pendingStrike = target;
     }
 
     private boolean seesPlayer(IsoPlayer player) {
@@ -330,6 +439,12 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
+        if (aggressor == null && (breakingContact() || response == ThreatAssessment.Response.WITHDRAW)) {
+            escape((IsoZombie) target);
+            return;
+        }
+        sprintThrough = null;
+        sprinting = false;
         if (!recognizedPlayer && target == null && seesPlayer(player)) {
             // Three sightings on the existing decision timer span about one second.
             if (++clearSightSamples < 3) {
@@ -368,13 +483,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         }
         if (target != null && canStrike(target)) {
             destination = null;
-            faceLocationF(target.getX(), target.getY());
-            if (attackDelay <= 0 && pendingStrike == null && !target.isInvulnerable() && !target.isGodMod()) {
-                attackDelay = target instanceof IsoPlayer ? 1.5f : melee.recovery();
-                swing = Math.min(0.6f, attackDelay);
-                windup = swing / 3f;
-                pendingStrike = target;
-            }
+            prepareStrike(target);
             return;
         }
         if (target instanceof IsoZombie && response != ThreatAssessment.Response.ENGAGE && escapeStep == null) {
@@ -424,14 +533,19 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             float dx = destination.getX() + 0.5f - getX();
             float dy = destination.getY() + 0.5f - getY();
             float distance = (float) Math.sqrt(dx * dx + dy * dy);
-            if (distance < 0.08f || !reachable(destination)) destination = null;
+            if (!reachable(destination)) destination = sprintThrough = null;
+            else if (distance < 0.08f) {
+                destination = sprintThrough;
+                sprintThrough = null;
+            }
             else {
                 if (!backpedaling) setForwardDirection(dx / distance, dy / distance);
-                float scale = Math.min(1, 1.3f * dt / distance);
+                float scale = Math.min(1, (sprinting ? 3.8f : 1.3f) * dt / distance);
                 setNextX(getX() + dx * scale);
                 setNextY(getY() + dy * scale);
             }
         }
+        setSprinting(sprinting && walking && destination != null);
         setMoving(walking && destination != null);
         animate(clearSightSamples > 0 ? "aim" : shoveDelay > 2.65f ? "shove" : swing > 0 ? "melee" : destination != null ? "movement" : "idle");
     }
