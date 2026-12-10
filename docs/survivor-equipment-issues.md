@@ -49,9 +49,19 @@ Each counted zombie adds one point of pressure. Health below 1.2, endurance belo
 | Situation | Survivor behavior |
 | --- | --- |
 | No counted zombies | Continues its routine, including ordinary wandering, rest, and player recognition. |
-| 1–2 points | Steps toward the priority zombie and swings when it is in reach. Approaches from separated directions trigger kiting instead. |
-| 3–5 points, or flanked at lower pressure | Kites by stepping toward the clearest exit when flanked, recovering from a swing, or out of reach. Otherwise holds position and can swing. |
+| 1–2 points | Closes on the priority zombie when ready, swings in reach, and gives ground during recovery. |
+| 3–5 points, or flanked at lower pressure | Backpedals while flanked or recovering. Once ready and clear of the flank, closes on the lead zombie or swings if already in reach. |
 | 6–8 points | Tries to split the group by stepping sideways or away. It favors lateral movement among safe sideways and backward steps. |
 | 9 or more points | Withdraws one step toward the clearest exit, breaking ties in favor of moving away from the priority zombie. |
 
 Each escape decision selects one neighboring square. If no suitable sideways or backward step exists for splitting, the survivor uses the clearest exit. If there is no usable exit at all, a survivor trying to make space holds position and may defend itself against a target already in reach.
+
+## 7. Kiting and shoving
+
+When giving ground, the survivor keeps facing the lead zombie. A flanking threat can interrupt an opportunity to finish a wounded zombie. Once the flank clears, the survivor can reengage. If retreat stalls with a target in reach, the survivor can stand and defend itself.
+
+With at least two threats closer than 1.3 tiles, the survivor can shove the lead zombie if it is standing, in melee reach, and within 1.2 tiles. A shove staggers it without dealing weapon damage. The survivor waits at least three game-speed-adjusted seconds between shoves and at least 0.4 seconds after a shove before starting a melee swing.
+
+Switching attack targets lets other zombies continue their pursuit. A survivor tracks up to nine pursuers and can alert up to two nearby untargeted zombies per threat assessment. It releases remembered zombies when they die, lose their square, change target or floor, or move more than eight tiles away. Removing the survivor releases its remaining pursuers.
+
+A pursuing zombie can land a bite through its animation event, or after two consecutive combat decisions in bite range while attacking and facing the resident. Both paths use the same per-zombie recovery period. A staggered or toothless zombie cannot land the sustained-contact bite.

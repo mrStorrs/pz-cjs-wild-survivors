@@ -13,7 +13,15 @@ Use a disposable debug profile with ZombieBuddy and CJS Wild Survivors enabled. 
 
 For the native checks, compile `tests/MeleeGameProbe.java` and `tests/ThreatGameProbe.java` together against the matching game, ZombieBuddy, and CJS Wild Survivors JARs. Package the resulting classes in a separate test mod at `WildAudit/42.22/media/java/WildAudit.jar`. In that mod’s `42.22/mod.info`, set `id=WildAudit`, `name=Wild Audit`, `require=\cjsWildSurvivors`, `javaPkgName=com.cjstorrs.wildaudit`, and `javaJarFile=media/java/WildAudit.jar`. Enable WildAudit only in the disposable profile and keep its classes and the scenario out of the release package.
 
-Launch the debug scenario and check the log for both `WILDPROBE equip, miss, cover, mixed health PASS` and `WILDPROBE PASS`. The first marker confirms both native checks ran. The threat probe uses an open street to check idle and approaching groups, sprinter priority, injury, fatigue, and the retreat step against a frontal group. The encounter scenario can still complete without the test JAR.
+Launch the debug scenario and check the log for both `WILDPROBE equip, miss, cover, mixed health PASS` and `WILDPROBE PASS`. The first marker confirms both native checks ran. The threat probe uses an open street to check idle and approaching groups, sprinter priority, injury, fatigue, closing on a frontal group when ready, giving ground during recovery, and delaying a finishing blow until a flank clears. The encounter scenario can still complete without the test JAR.
+
+## Optional four-shambler street trial
+
+Compile `tests/KitingTrial.java` into the separate WildAudit test JAR described above. Load `tests/KitingTrial.lua` as the only debug scenario in the disposable profile. The unarmed stationary control must first take damage from genuine zombie attacks. The trial then places a hammer-equipped survivor on an open paved street against four pursuing shamblers on Normal toughness.
+
+Each of the five encounters ends when all four zombies die, the survivor dies, or 2,400 ticks elapse. The log records hits, kills, survivor health, shoves, retreat distance, and peak pursuer count under `KITETRIAL result`. A win requires the survivor to live, kill all four with 8–12 hits, and have all four pursuing together after tick 10. The scenario prints `WILDPROBE PASS` if it records at least three wins, at least one observed shove, and more than one tile of total backpedaling across the five encounters.
+
+On Build 42.22.2 the stationary resident took a bite after 255 ticks. All five armed residents survived on the test street. They landed 10, 9, 9, 9, and 8 hits respectively, and used 3–7 shoves each. Two ended wounded at 1.44 and 1.72 of 2 HP. These trials cover a frontal group on an open street.
 
 ## Resident persistence probe (issue #2)
 

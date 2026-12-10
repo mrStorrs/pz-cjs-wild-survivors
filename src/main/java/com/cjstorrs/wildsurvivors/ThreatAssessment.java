@@ -9,6 +9,7 @@ final class ThreatAssessment {
     private final float[] nearest = new float[8];
     private int count;
     private int occupied;
+    private int close;
     private boolean flank;
     private float bestTime;
 
@@ -17,7 +18,7 @@ final class ThreatAssessment {
     void reset(float centerX, float centerY) {
         this.centerX = centerX;
         this.centerY = centerY;
-        count = occupied = 0;
+        count = occupied = close = 0;
         flank = false;
         bestTime = Float.POSITIVE_INFINITY;
         Arrays.fill(nearest, 25f);
@@ -29,6 +30,7 @@ final class ThreatAssessment {
 
     boolean observe(float x, float y, boolean fast) {
         float distance = x*x + y*y;
+        if (distance < 1.69f) close++;
         int side;
         if (Math.abs(y) < Math.abs(x)*0.4142f) side = x >= 0 ? 0 : 4;
         else if (Math.abs(x) < Math.abs(y)*0.4142f) side = y >= 0 ? 2 : 6;
@@ -46,6 +48,8 @@ final class ThreatAssessment {
         bestTime = time;
         return true;
     }
+
+    boolean crowded() { return close >= 2; }
 
     boolean flanked() { return flank; }
 
