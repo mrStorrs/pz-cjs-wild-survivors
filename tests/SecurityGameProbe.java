@@ -108,7 +108,6 @@ public final class SecurityGameProbe {
         actor=(WildSurvivor)constructor.newInstance(tile,home,false,false);
         actor.setPosition(tile.getX()+.5f,tile.getY()+.5f,0);
         actor.setCurrentSquareFromPosition();
-        bagSize=actor.getInventory().getItems().size();
         run=field(WildSurvivor.class,"supplyRun").get(actor);
         var delivered=method(run.getClass(),"completeOuting");
         var security=field(run.getClass(),"security");
@@ -126,6 +125,10 @@ public final class SecurityGameProbe {
             job=null;
         }
         check(job!=null && !door.isOpen() && !door.isLocked(),"no funded run or usable closed door");
+        bagSize=actor.getInventory().getItems().size();
+        var completed = home.rawget("completedOutings");
+        check(completed.equals(home.rawget("clothingOuting")) && completed.equals(home.rawget("meleeOuting")),
+                "equipment delivery callbacks missed the security outing");
         var duplicate=method(job.getClass(),"afterOuting",WildSurvivor.class,IsoPlayer.class);
         check(duplicate.invoke(null,actor,player)==null,"same completion generated more work");
         var available=method(job.getClass(),"available",IsoWindow.class);
