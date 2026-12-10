@@ -8,7 +8,6 @@ import zombie.inventory.types.HandWeapon;
 import zombie.iso.*;
 
 public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisual {
-    private static final String[] OUTFITS = {"Farmer", "ConstructionWorker", "Police", "Fireman"};
     private final HumanVisual visual = new HumanVisual(this);
     private final ItemVisuals clothes = new ItemVisuals();
     private IsoPlayer aggressor;
@@ -34,11 +33,11 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         initWornItems("Human");
         initAttachedItems("Human");
         InitSpriteParts(descriptor);
-        visual.dressInNamedOutfit(OUTFITS[Rand.Next(OUTFITS.length)], clothes);
+        visual.dressInNamedOutfit(StartingLoadout.outfit(Rand::Next), clothes);
         getWornItems().setFromItemVisuals(clothes);
         getWornItems().addItemsToItemContainer(getInventory());
         // The public equip setter fires player-only inventory listeners.
-        primaryHandItem = getInventory().AddItem("Base.Hammer");
+        primaryHandItem = getInventory().AddItem(StartingLoadout.weapon(Rand::Next));
         primaryHandItem.setEquipParent(this);
         setUseHandWeapon((HandWeapon) primaryHandItem);
         setShootable(true);

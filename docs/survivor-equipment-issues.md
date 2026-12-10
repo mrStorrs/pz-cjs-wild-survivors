@@ -1,8 +1,16 @@
 # Survivor equipment issues
 
-## 1. Vary starting loadouts
+## 1. Starting loadouts
 
-Start with 60% everyday civilian outfits, 30% work or outdoor clothing, and 10% emergency services. Roll a compatible melee weapon separately, with overlap between occupations. Verify the distribution across seeded samples and validate held models and animations. Roll once per resident.
+Each newly spawned survivor rolls an outfit category once, then chooses uniformly within that category.
+
+| Category | Chance | Outfits |
+| --- | ---: | --- |
+| Everyday civilian | 60% | Generic01, Generic02, Grunge, Student, Tourist, Retiree |
+| Work or outdoor | 30% | Farmer, Trucker, Camper, GigaMart_Employee |
+| Emergency services | 10% | Police, Fireman, AmbulanceDriver |
+
+Every outfit has the same four starting weapon choices. A separate roll gives the hammer, wrench, rolling pin, and nightstick a 25% chance each. The survivor equips the selected weapon at spawn. Section 2 covers persistence across unloading and Continue.
 
 ## 2. Remember the resident and their equipment
 
