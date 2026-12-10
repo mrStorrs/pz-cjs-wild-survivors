@@ -20,13 +20,17 @@ Leaving the area and using Continue preserve a resident’s health, appearance, 
 
 ## 3. Change clothing after simulated supply runs
 
-At home after a successful outing, try a 25% chance to replace one useful clothing item, capped at one change per three in-game days. Respect clothing slots, weather, and recognizable outfits. Interrupted runs earn no roll. Never inspect or remove world loot. Record completion once.
+After a resident finishes unpacking a successful supply run at home, they have a 25% chance to replace one worn garment. Each outing counts once, even if the roll fails. Interrupted runs give no roll. A successful change starts a 72-in-game-hour cooldown that carries through Continue.
 
-## 4. Upgrade weapons at home
+The resident tries ordinary trousers first, then shoes, then socks. A garment already in the preferred style and in full condition is skipped. For example, below 10 °C the resident prefers padded trousers, and in precipitation they prefer wellies if they reach the footwear slot. Uniform pieces such as firefighter trousers and army boots stay equipped. Replacements keep the original tint when the new garment supports it. The resident exchanges the item in their own inventory without taking world loot.
 
-Progress from melee to a Fletcher bow, then more rarely to a compatible suppressed Guns of Marz pistol. Track successful outings per resident and require time using the bow before firearm eligibility. Failed or repeated completion gives no progress. Equip at home with finite ammo. Persist progression without offscreen scans.
+## 4. Earn melee weapon tiers at home
 
-Deliver bows first. Verify aiming, misses, ammunition consumption, and switching to melee when crowded or empty. Deliver pistols after the bow milestone. Verify suppressor fit, magazine compatibility and the equipped weapon's configured sound. Recognition must never fire a shot. Hold fire when the player is between the survivor and the zombie.
+With supply-run completion enabled, each resident can earn one melee upgrade per successful return home. The starting tier comes from the held melee weapon’s maximum damage (see section 5). A tier 1 resident can equip a lead pipe from the third completed outing onward. A tier 2 resident can equip a machete from the twelfth completed outing onward, once 48 in-game hours have elapsed since enrollment. Existing residents enroll when first restored with an eligible melee weapon.
+
+The find is simulated without taking world loot, and the resident keeps the previous weapon in inventory. Unloaded residents earn no outing credit. Interrupted outings and duplicate completions give no upgrade. Tier 3 is the cap. Continue restores the saved weapon and earned tier together. If an equipment write fails, the previous snapshot remains usable and a later successful return can earn the upgrade again.
+
+Later equipment progression is tracked in [issue #14](https://github.com/mrStorrs/pz-cjs-wild-survivors/issues/14).
 
 ## 5. Melee damage against zombies
 

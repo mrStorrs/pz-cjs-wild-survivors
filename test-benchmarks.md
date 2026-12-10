@@ -5,6 +5,7 @@
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/MeleeProfile.java tests/MeleeProfileTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.MeleeProfileTest` (temporary classes directory) | 1 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/ThreatAssessment.java tests/ThreatAssessmentTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.ThreatAssessmentTest` (temporary classes directory) | <1 s | 30 s |
 | Disposable Build 42.22.2 debug scenario with WildAudit and TerrainTrial (including JVM startup) | 83 s | 166 s |
+| `javac --release 17 -cp 42.22/media/java/cjsWildSurvivors.jar -d "$classes" tests/OutingMeleeTest.java && "$game/jre64/bin/java" -cp "$classes:42.22/media/java/cjsWildSurvivors.jar:$game/projectzomboid.jar" com.cjstorrs.wildsurvivors.OutingMeleeTest` | 1.2 s | 30 s |
 | Disposable Build 42.22.2 debug scenario with WildAudit and ResidentMealProbe, save and fresh-JVM Continue | 282 s | 564 s |
 
 The melee test simulates 100,000 normal-health zombies per tier with a fixed seed. It also checks that weapons in the same tier can have different reach and recovery times.
@@ -62,6 +63,22 @@ For timing, run `tests/SupplyRouteStress.lua` as the only scenario in a separate
 | 3 | 100 / 104 | 0.179 / 0.572 / 0.916 | 0.159 / 0.204 / 0.272 |
 
 Each decision examines up to 24 squares and checks a 150 µs deadline between squares. An individual native operation can exceed that budget.
+
+## Clothing after a supply run (issue #3)
+
+Use the WildAudit setup above with the supply-run and clothing changes installed together. Compile `tests/ResidentGameProbe.java`, `tests/SupplyRunGameProbe.java`, and `tests/OutingClothingProbe.java` into the test JAR. Install `tests/OutingClothingProbe.lua` as the only debug scenario in a fresh disposable profile.
+
+1. Launch the profile and wait for `CLOTHINGPROBE SAVE PASS`. The probe follows a resident through unpacking, then checks weather-dependent replacements, uniform preservation, single-use rolls, the 72-hour boundary, and the equipped trouser model.
+2. Close the game. Read the save name from the profile’s `Lua/clothing-continue.txt` and copy its `mods/default.txt` to `Saves/Sandbox/<save-name>/mods.txt`. Leave the scenario and save-name file in place.
+3. Relaunch the same profile in a fresh JVM. `CLOTHINGPROBE CONTINUE PASS` confirms the saved outfit, last processed outing, and time of the last change survived Continue.
+
+Both phases passed on Build 42.22.2 in 3 min 18 s, including startup and Continue.
+
+## Outing melee progression probe
+
+In the disposable WildAudit profile described above, compile `tests/OutingMeleeProbe.java`, `tests/ResidentGameProbe.java`, and `tests/SupplyRunGameProbe.java` into the test JAR. Install `tests/OutingMeleeProbe.lua` as the only debug scenario. Start with a fresh profile. After the save marker, close the game, read the save name from `Lua/melee-continue.txt`, and copy the profile’s `mods/default.txt` to `Saves/Sandbox/<save-name>/mods.txt`. Keep the scenario and save-name file in place for Continue.
+
+Build 42.22.2 logged `MELEEPROBE SAVE PASS` after checking an interrupted run, the lead pipe and machete hand models, duplicate completions, and the 48-hour gate. The probe also forced an equipment write failure, restored the previous lead pipe and tier, and retried the upgrade on a later completion. Relaunching the same save in a fresh JVM logged `MELEEPROBE CONTINUE PASS`, confirming the same machete item ID, enrollment time, and completion count survived Continue. The two launches took 4 min 52 s in total.
 
 ## Resident meal and pantry probe
 
