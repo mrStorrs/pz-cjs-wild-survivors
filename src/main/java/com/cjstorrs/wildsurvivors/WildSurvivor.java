@@ -17,7 +17,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private final HumanVisual visual = new HumanVisual(this);
     private final ItemVisuals clothes = new ItemVisuals();
     private IsoPlayer aggressor;
-    private IsoZombie opponent;
+    private final IsoZombie[] pursuers = new IsoZombie[9];
+    private int pursuerCount;
     private final ThreatAssessment threats = new ThreatAssessment();
     private ThreatAssessment.Response response = ThreatAssessment.Response.ROUTINE;
     private IsoGridSquare escapeStep;
@@ -29,6 +30,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private float rest;
     private float attackDelay;
     private float swing;
+    private float shoveDelay;
+    private boolean backpedaling;
+    private float retreatX, retreatY;
     private int clearSightSamples;
     private boolean recognizedPlayer;
     private String pose;
@@ -143,7 +147,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         emitter.stopAll();
         emitter.unregister();
         setSceneCulled(true);
-        releaseOpponent();
+        prunePursuers(true);
         pendingStrike = null;
         aggressor = null;
         destination = null;
@@ -170,6 +174,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     }
 
     private IsoZombie assessThreats() {
+        prunePursuers(false);
+        int alerts = 0;
         threats.reset(getXi() + 0.5f - getX(), getYi() + 0.5f - getY());
         IsoZombie best = null;
 
@@ -188,6 +194,13 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                         var sight = LosUtil.lineClear(getCell(), getXi(), getYi(), getZi(), square.getX(), square.getY(), getZi(), false);
                         if (sight != LosUtil.TestResults.Clear && sight != LosUtil.TestResults.ClearThroughOpenDoor) break;
                         visible = true;
+                    }
+                    if (z.getTarget() == this) {
+                        if (rememberPursuer(z)) z.timeSinceSeenFlesh = 0;
+                    } else if (alerts < 2 && z.getTarget() == null && dx*dx + dy*dy <= 2.25f && rememberPursuer(z)) {
+                        z.timeSinceSeenFlesh = 0;
+                        z.spotted(this, true);
+                        alerts++;
                     }
                     boolean fast = z.running || z.getSpeedType() == IsoZombie.SPEED_SPRINTER;
                     if (threats.observe(dx, dy, fast)) best = z;
@@ -231,9 +244,22 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         return best;
     }
 
-    private void releaseOpponent() {
-        if (opponent != null && opponent.getTarget() == this) opponent.setTarget(null);
-        opponent = null;
+    private boolean rememberPursuer(IsoZombie zombie) {
+        for (int i = 0; i < pursuerCount; i++) if (pursuers[i] == zombie) return true;
+        if (pursuerCount == pursuers.length) return false;
+        pursuers[pursuerCount++] = zombie;
+        return true;
+    }
+
+    private void prunePursuers(boolean leaving) {
+        for (int i = pursuerCount - 1; i >= 0; i--) {
+            IsoZombie z = pursuers[i];
+            if (!leaving && !z.isDead() && z.getCurrentSquare() != null && z.getTarget() == this
+                    && z.getZi() == getZi() && DistToSquared(z) <= 64f) continue;
+            if (z.getTarget() == this) z.setTarget(null);
+            pursuers[i] = pursuers[--pursuerCount];
+            pursuers[pursuerCount] = null;
+        }
     }
 
     private boolean seesPlayer(IsoPlayer player) {
@@ -269,8 +295,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             if (zombie.isDead()) {
                 zombie.Kill(getUseHandWeapon(), this);
                 zombie.die();
-            } else {
-                opponent = zombie;
+            } else if (rememberPursuer(zombie)) {
+                zombie.timeSinceSeenFlesh = 0f;
                 zombie.setTarget(this);
             }
         }
@@ -279,7 +305,6 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private void decide(IsoPlayer player) {
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
-        if (opponent != null && opponent != target) releaseOpponent();
         if (!recognizedPlayer && target == null && seesPlayer(player)) {
             // Three sightings on the existing decision timer span about one second.
             if (++clearSightSamples < 3) {
@@ -289,10 +314,30 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             recognizedPlayer = true;
         }
         clearSightSamples = 0;
-        if (target instanceof IsoZombie && escapeStep != null) {
+        boolean stalled = backpedaling && destination != null && DistToSquared(retreatX, retreatY) < 0.02f;
+        backpedaling = false;
+        if (target instanceof IsoZombie zombie) {
+            boolean contact = canStrike(target);
+            if (threats.crowded() && shoveDelay <= 0 && contact && DistToSquared(zombie) <= 1.44f && !zombie.isOnFloor()
+                    && !zombie.isGodMod() && !zombie.isInvulnerable()) {
+                faceLocationF(zombie.getX(), zombie.getY());
+                zombie.setAttackedBy(this);
+                zombie.getHitDir().set(zombie.getX() - getX(), zombie.getY() - getY()).normalize();
+                zombie.setHitForce(0.5f);
+                zombie.setStaggerBack(true);
+                zombie.setHitReaction("");
+                zombie.reportEvent("wasHit");
+                shoveDelay = 3f;
+                attackDelay = Math.max(attackDelay, 0.4f);
+            }
             boolean disengage = response == ThreatAssessment.Response.WITHDRAW || response == ThreatAssessment.Response.SPLIT;
-            if (disengage || (response == ThreatAssessment.Response.KITE && (threats.flanked() || attackDelay > 0 || !canStrike(target)))) {
+            boolean spacing = attackDelay > 0 || threats.flanked();
+            if ((disengage || spacing) && (!contact || (escapeStep != null && !stalled))) {
                 destination = escapeStep;
+                backpedaling = escapeStep != null;
+                retreatX = getX();
+                retreatY = getY();
+                faceLocationF(zombie.getX(), zombie.getY());
                 return;
             }
         }
@@ -335,6 +380,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         rest -= dt;
         swing -= dt;
         attackDelay -= dt;
+        shoveDelay -= dt;
         if (pendingStrike != null) {
             windup -= dt;
             if (windup <= 0) landStrike();
@@ -355,13 +401,13 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             float distance = (float) Math.sqrt(dx * dx + dy * dy);
             if (distance < 0.08f || !reachable(destination)) destination = null;
             else {
-                setForwardDirection(dx / distance, dy / distance);
+                if (!backpedaling) setForwardDirection(dx / distance, dy / distance);
                 float scale = Math.min(1, 1.3f * dt / distance);
                 setNextX(getX() + dx * scale);
                 setNextY(getY() + dy * scale);
             }
         }
         setMoving(walking && destination != null);
-        animate(clearSightSamples > 0 ? "aim" : swing > 0 ? "melee" : destination != null ? "movement" : "idle");
+        animate(clearSightSamples > 0 ? "aim" : shoveDelay > 2.65f ? "shove" : swing > 0 ? "melee" : destination != null ? "movement" : "idle");
     }
 }

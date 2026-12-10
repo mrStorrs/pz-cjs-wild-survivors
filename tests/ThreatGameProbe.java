@@ -20,7 +20,8 @@ public final class ThreatGameProbe {
                 for (int dx = -3; dx <= 3 && clear; dx++) {
                     for (int dy = -3; dy <= 3; dy++) {
                         var s = cell.getGridSquare(x+dx,y+dy,npc.getZi());
-                        if (s == null || !s.isOutside() || !s.isFree(false) || !s.isSolidFloor()) { clear=false; break; }
+                        if (s == null || !s.isOutside() || !s.isFree(false) || !s.isSolidFloor()
+                              || (dx < 3 && s.testCollideAdjacent(npc,1,0,0)) || (dy < 3 && s.testCollideAdjacent(npc,0,1,0))) { clear=false; break; }
                     }
                 }
                 if (clear) return cell.getGridSquare(x,y,npc.getZi());
@@ -77,7 +78,13 @@ public final class ThreatGameProbe {
             check(assess.invoke(npc)==sprinter && response.get(npc).toString().equals("KITE"),"four frontal threats or sprint priority");
             decide.invoke(npc,player);
             var step=(IsoGridSquare)destination.get(npc);
-            check(step!=null && step.getX()<npc.getXi(),"did not give ground to frontal group");
+            check(step!=null && step.getX()>npc.getXi(),"ready survivor did not approach lead zombie");
+            var recovery=WildSurvivor.class.getDeclaredField("attackDelay"); recovery.setAccessible(true);
+            recovery.setFloat(npc,1f);
+            decide.invoke(npc,player);
+            step=(IsoGridSquare)destination.get(npc);
+            check(step!=null && step.getX()<npc.getXi(),"recovering survivor did not give ground");
+            recovery.setFloat(npc,0f);
             for (var z:group) z.setTarget(null);
             idle.setTarget(npc);
             spawn(npc,group,-2,0,true);
@@ -99,6 +106,22 @@ public final class ThreatGameProbe {
             }
             decide.invoke(npc,player);
             check(destination.get(npc)==null,"walked into grab range when no safe exit remained");
+            for (var z:group) { z.removeFromWorld(); z.removeFromSquare(); }
+            group.clear();
+            var front=spawn(npc,group,1,0,true);
+            front.setHealth(.05f);
+            var rear=spawn(npc,group,-3,0,true);
+            decide.invoke(npc,player);
+            var pending=WildSurvivor.class.getDeclaredField("pendingStrike"); pending.setAccessible(true);
+            check(pending.get(npc)==null && front.getHealth()==.05f,"unsafe finish attempted with flank closing");
+            rear.removeFromWorld(); rear.removeFromSquare(); group.remove(rear);
+            decide.invoke(npc,player);
+            check(pending.get(npc)==front,"did not reengage after flank cleared");
+            var land=WildSurvivor.class.getDeclaredMethod("landStrike"); land.setAccessible(true);
+            land.invoke(npc);
+            check(front.isDead(),"did not finish wounded lead after flank cleared");
+            group.remove(front);
+            recovery.setFloat(npc,0f);
             return true;
         } finally {
             for (var z:group) { z.removeFromWorld(); z.removeFromSquare(); }
