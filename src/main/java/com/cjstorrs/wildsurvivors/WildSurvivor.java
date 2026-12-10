@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.GameTime;
+import zombie.ai.states.ClimbOverFenceState;
+import zombie.ai.states.ClimbThroughWindowState;
 import zombie.characters.*;
 import zombie.core.random.Rand;
 import zombie.debug.DebugLog;
@@ -32,6 +34,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private ThreatAssessment.Response response = ThreatAssessment.Response.ROUTINE;
     private IsoGridSquare escapeStep;
     private IsoGameCharacter pendingStrike;
+    private TerrainCrossing crossing;
+    private boolean vaulting, groundSwing;
+    private float terrainTime, terrainSearchDelay;
     private float windup;
     private MeleeProfile melee;
     private IsoGridSquare destination;
@@ -96,6 +101,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         HandWeapon weapon = item instanceof HandWeapon held ? held : null;
         setUseHandWeapon(weapon);
         pendingStrike = null;
+        groundSwing = false;
         melee = null;
         WeaponType type = weapon == null ? WeaponType.UNARMED : WeaponType.getWeaponType(weapon);
         if (weapon != null && weapon.isMelee() && !weapon.isRanged() && type != WeaponType.THROWING) {
@@ -172,6 +178,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         prunePursuers(true);
         pendingStrike = null;
         aggressor = null;
+        crossing = null;
+        vaulting = groundSwing = false;
         destination = null;
         super.removeFromWorld();
     }
@@ -389,10 +397,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private void prepareStrike(IsoGameCharacter target) {
         faceLocationF(target.getX(), target.getY());
         if (attackDelay > 0 || pendingStrike != null || target.isInvulnerable() || target.isGodMod()) return;
-        attackDelay = target instanceof IsoPlayer ? 1.5f : melee.recovery();
-        swing = Math.min(0.6f, attackDelay);
-        windup = swing / 3f;
-        pendingStrike = target;
+        if (target instanceof IsoZombie z && !safeOrdinaryStrike(z)) return;
+        setVariable("AimFloorAnim",target.isOnFloor());
+        startStrike(target);
     }
 
     private boolean seesPlayer(IsoPlayer player) {
@@ -416,6 +423,12 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private void landStrike() {
         IsoGameCharacter target = pendingStrike;
         pendingStrike = null;
+        if (target instanceof IsoZombie z && !groundSwing && !safeOrdinaryStrike(z)) return;
+        if (groundSwing) {
+            boolean safe = crossing != null && crossing.fallenOnLanding() && crossing.safeLanding(this, true);
+            finishCrossing();
+            if (!safe) return;
+        }
         if (!canStrike(target) || target.isInvulnerable() || target.isGodMod()) return;
         var forward = getForwardDirection();
         if (forward.x * (target.getX() - getX()) + forward.y * (target.getY() - getY()) < 0f) return;
@@ -435,16 +448,93 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         }
     }
 
+    private void finishCrossing() {
+        crossing = null;
+        vaulting = false;
+        destination = null;
+        terrainTime = 2f;
+        if (groundSwing) {
+            groundSwing = false;
+            pendingStrike = null;
+        }
+    }
+
+    private boolean continueCrossing() {
+        if (terrainTime <= 0 || aggressor != null || crossing.pursuer.isDead()
+                || !vaulting && crossing.lungeAtLanding() || !crossing.safeLanding(this,!vaulting)) {
+            finishCrossing();
+            return false;
+        }
+        if (vaulting) return true;
+        if (getCurrentSquare() != crossing.clear || DistToSquared(crossing.clear.getX()+0.5f,crossing.clear.getY()+0.5f) > 0.11f) {
+            destination = crossing.clear;
+            return true;
+        }
+        destination = null;
+        var target = crossing.pursuer;
+        faceLocationF(target.getX(),target.getY());
+        if (crossing.fallenOnLanding() && canStrike(target) && attackDelay <= 0 && pendingStrike == null) {
+            startStrike(target);
+            groundSwing = true;
+            setVariable("AimFloorAnim",true);
+        }
+        return true;
+    }
+
+    private boolean safeOrdinaryStrike(IsoZombie z) {
+        if (z.isOnFloor()) return terrainTime <= 0 && !TerrainCrossing.lunging(z) && !threats.crowded();
+        return !z.isCurrentState(ClimbOverFenceState.instance())
+                && !z.isCurrentState(ClimbThroughWindowState.instance());
+    }
+
+    private void startStrike(IsoGameCharacter target) {
+        attackDelay = target instanceof IsoPlayer ? 1.5f : melee.recovery();
+        swing = Math.min(0.6f, attackDelay);
+        windup = swing / 3f;
+        pendingStrike = target;
+    }
+
+    private void vault(float dt) {
+        float x = crossing.landing.getX()+0.5f, y = crossing.landing.getY()+0.5f;
+        float dx = x-getX(), dy = y-getY();
+        float distance = (float)Math.sqrt(dx*dx+dy*dy);
+        if (distance < 0.06f) {
+            vaulting = false;
+            destination = crossing.clear;
+            var pursuer = crossing.pursuer;
+            if (pursuer.getTarget() == this && !pursuer.isOnFloor()
+                    && !pursuer.isCurrentState(ClimbOverFenceState.instance())
+                    && !pursuer.isCurrentState(ClimbThroughWindowState.instance())) {
+                // The pursuit target moved behind the obstacle during the native repath delay.
+                pursuer.allowRepathDelay = 0;
+                pursuer.spotted(this, true);
+            }
+            return;
+        }
+        float scale = Math.min(1f,1.8f*dt/distance);
+        x = getX()+dx*scale;
+        y = getY()+dy*scale;
+        if (getCurrentSquare() == crossing.takeoff && ((int)x != getXi() || (int)y != getYi()) && !crossing.canCross(this)) {
+            finishCrossing();
+            return;
+        }
+        setForwardDirection(dx/distance,dy/distance);
+        setNextX(x);
+        setNextY(y);
+    }
+
     private void decide(IsoPlayer player) {
         prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
         if (aggressor == null && (breakingContact() || response == ThreatAssessment.Response.WITHDRAW)) {
+            if (crossing != null) finishCrossing();
             escape((IsoZombie) target);
             return;
         }
         sprintThrough = null;
         sprinting = false;
+        if (crossing != null && continueCrossing()) return;
         if (!recognizedPlayer && target == null && seesPlayer(player)) {
             // Three sightings on the existing decision timer span about one second.
             if (++clearSightSamples < 3) {
@@ -472,6 +562,18 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             }
             boolean disengage = response == ThreatAssessment.Response.WITHDRAW || response == ThreatAssessment.Response.SPLIT;
             boolean spacing = attackDelay > 0 || threats.flanked();
+            if ((disengage || spacing) && terrainTime <= 0 && terrainSearchDelay <= 0 && pendingStrike == null) {
+                terrainSearchDelay = 2f;
+                crossing = TerrainCrossing.choose(this, zombie);
+                if (crossing != null) {
+                    vaulting = true;
+                    destination = null;
+                    terrainTime = 7f;
+                    setVariable(crossing.window ? "ClimbWindowStarted" : "ClimbFenceStarted",false);
+                    setVariable(crossing.window ? "ClimbWindowOutcome" : "ClimbFenceOutcome","success");
+                    return;
+                }
+            }
             if ((disengage || spacing) && (!contact || (escapeStep != null && !stalled))) {
                 destination = escapeStep;
                 backpedaling = escapeStep != null;
@@ -498,6 +600,20 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         if (target == null) rest = Rand.Next(1, 5);
     }
 
+    @Override public void postupdate() {
+        if (!vaulting || !isCollidable()) {
+            super.postupdate();
+            return;
+        }
+        // The actor's own controlled vault replaces collision only during this checked one-edge move.
+        setCollidable(false);
+        try {
+            super.postupdate();
+        } finally {
+            setCollidable(true);
+        }
+    }
+
     @Override public void update() {
         IsoPlayer player = IsoPlayer.getInstance();
         if (!present) return;
@@ -510,6 +626,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             return;
         }
         float dt = Math.min(0.25f, GameTime.getInstance().getMultipliedSecondsSinceLastUpdate());
+        terrainTime -= dt;
+        terrainSearchDelay -= dt;
         decision -= dt;
         rest -= dt;
         swing -= dt;
@@ -528,6 +646,12 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         setSquare(getCurrentSquare());
         setTargetAlpha(0, getCurrentSquare().isCanSee(0) ? 1f : 0f);
         updateAlpha();
+        if (vaulting) {
+            setMoving(false);
+            animate(crossing.window ? "climbwindow" : "climbfence");
+            vault(dt);
+            return;
+        }
         boolean walking = destination != null && clearSightSamples == 0;
         if (walking && swing <= 0) {
             float dx = destination.getX() + 0.5f - getX();

@@ -4,6 +4,7 @@
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/StartingLoadout.java tests/StartingLoadoutTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.StartingLoadoutTest` (temporary classes directory) | 1 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/MeleeProfile.java tests/MeleeProfileTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.MeleeProfileTest` (temporary classes directory) | 1 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/ThreatAssessment.java tests/ThreatAssessmentTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.ThreatAssessmentTest` (temporary classes directory) | <1 s | 30 s |
+| Disposable Build 42.22.2 debug scenario with WildAudit and TerrainTrial (including JVM startup) | 83 s | 166 s |
 
 The melee test simulates 100,000 normal-health zombies per tier with a fixed seed. It also checks that weapons in the same tier can have different reach and recovery times.
 
@@ -39,3 +40,9 @@ Both launch phases passed in the isolated debug profile.
 Compile `tests/EscapeTrial.java` into the separate WildAudit test JAR. Load `tests/EscapeTrial.lua` as the only debug scenario in a disposable profile. The trial finds an exterior corner, starts a hammer-equipped resident against four shamblers, then adds six more at tick 10. It assigns a nearby actual building as the resident’s home.
 
 Look for `ESCAPETRIAL recovered` followed by `WILDPROBE PASS`. The recovery line records the first withdrawal tick, the first blocked sightline, distance from the start, and peak movement per tick. The trial checks survival, movement around the corner without crossing a blocked edge or entering the assigned home, and recovery with no nearby zombie still targeting the resident. It times out after 1,600 ticks.
+
+## Optional terrain crossing trial
+
+Compile `tests/TerrainTrial.java` into WildAudit as described above. Load `tests/TerrainTrial.lua` as the only scenario in the disposable debug profile. It finds existing map fences and windows, opens or clears glass on the test windows, and creates a pursuing shambler for each encounter. The zombie chooses and performs its own traversal.
+
+The trial checks that a hammer-equipped resident clears the landing and hits the fallen zombie after a low fence, open window, and cleared window. Separate checks cancel an impact for a lunge, a crowded landing, and a second nearby lunging zombie. A closed window, intact shards, and a solid wall block the corresponding actions. Closing a window during the vault cancels the chosen route. A resident already breaking contact continues to flee. Look for three `TERRAIN ground strike` lines and `WILDPROBE PASS`.
