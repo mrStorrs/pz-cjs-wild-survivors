@@ -14,7 +14,9 @@ Every outfit has the same four starting weapon choices. A separate roll gives th
 
 ## 2. Remember the resident and their equipment
 
-Associate a resident with their home. Preserve their appearance, clothing colors, weapons, attachments, ammo, and death across unloading and Continue. Loading twice must preserve the same inventory. Unloaded residents have no active AI.
+New encounters take place outdoors near buildings. Each 32 × 32 tile sector can have one resident, assigned to a building in that sector. When you come within 36 tiles of their original outdoor encounter spot, the resident can return there or on an adjacent square. During play, the ten-minute encounter check waits for an open outdoor square out of sight. Continue can restore nearby residents in view. Up to two residents can be active at once.
+
+Leaving the area and using Continue preserve a resident’s health, appearance, clothing colors, inventory, held and attached equipment, weapon parts, and ammunition. Unloaded residents run no AI. A dead resident’s home stays vacant. If a required item mod is missing or a record is unreadable, that resident stays absent and the save retains the record. Restore the missing mod and reload the world to retry.
 
 ## 3. Change clothing after simulated supply runs
 

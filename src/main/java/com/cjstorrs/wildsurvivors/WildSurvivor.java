@@ -1,8 +1,12 @@
 package com.cjstorrs.wildsurvivors;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import se.krka.kahlua.vm.KahluaTable;
 import zombie.GameTime;
 import zombie.characters.*;
 import zombie.core.random.Rand;
+import zombie.debug.DebugLog;
 import zombie.core.skinnedmodel.visual.*;
 import zombie.inventory.InventoryItem;
 import zombie.inventory.types.HandWeapon;
@@ -30,23 +34,39 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     private String pose;
     boolean present = true;
 
-    WildSurvivor(IsoGridSquare square) {
+    final KahluaTable home;
+    private boolean saveFailureReported;
+
+    WildSurvivor(IsoGridSquare square, KahluaTable home, boolean female, boolean restore) {
         super(square.getCell(), square.getX(), square.getY(), square.getZ());
+        this.home = home;
         // The base constructor registers three audio emitters globally. Ambient actors are silent.
         emitter.unregister();
         descriptor = new SurvivorDesc(false);
-        descriptor.setFemale(Rand.NextBool(2));
+        descriptor.setFemale(female);
         setFemale(descriptor.isFemale());
         SurvivorFactory.setTorso(descriptor);
         initWornItems("Human");
         initAttachedItems("Human");
         InitSpriteParts(descriptor);
-        visual.dressInNamedOutfit(StartingLoadout.outfit(Rand::Next), clothes);
-        getWornItems().setFromItemVisuals(clothes);
-        getWornItems().addItemsToItemContainer(getInventory());
-        setPrimaryHandItem(getInventory().AddItem(StartingLoadout.weapon(Rand::Next)));
-        setShootable(true);
         setHealth(2);
+        if (restore) {
+            try {
+                ResidentState.restore(this, (KahluaTable) home.rawget("equipment"));
+            } catch (IOException | RuntimeException failure) {
+                present = false;
+                leave();
+                if (failure instanceof IOException io) throw new UncheckedIOException(io);
+                throw (RuntimeException) failure;
+            }
+        } else {
+            visual.dressInNamedOutfit(StartingLoadout.outfit(Rand::Next), clothes);
+            getWornItems().setFromItemVisuals(clothes);
+            getWornItems().getItemVisuals(clothes);
+            getWornItems().addItemsToItemContainer(getInventory());
+            setPrimaryHandItem(getInventory().AddItem(StartingLoadout.weapon(Rand::Next)));
+        }
+        setShootable(true);
         setVariable("CombatSpeed", 1f);
         setVariable("WalkSpeed", 1f);
         setSceneCulled(false);
@@ -69,6 +89,13 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                     weapon.getBaseSpeed());
         }
         setVariable("Weapon", type.getType());
+        resetEquippedHandsModels();
+    }
+
+    @Override public void setSecondaryHandItem(InventoryItem item) {
+        if (secondaryHandItem == item) return;
+        setEquipParent(secondaryHandItem, item, item != getPrimaryHandItem());
+        secondaryHandItem = item;
         resetEquippedHandsModels();
     }
 
@@ -97,7 +124,21 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         super.hitConsequences(weapon, attacker, shove, damage, remote);
     }
 
+    void remember() {
+        try {
+            ResidentState.save(this);
+            saveFailureReported = false;
+        } catch (RuntimeException failure) {
+            if (!saveFailureReported) {
+                DebugLog.log("CJS Wild Survivors: keeping previous snapshot at "
+                        + home.rawget("homeX") + "," + home.rawget("homeY") + ": " + failure);
+                saveFailureReported = true;
+            }
+        }
+    }
+
     @Override public void removeFromWorld() {
+        if (present) remember();
         present = false;
         emitter.stopAll();
         emitter.unregister();
