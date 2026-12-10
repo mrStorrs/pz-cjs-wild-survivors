@@ -18,6 +18,7 @@ final class SupplyRoute {
     private static final int[] DX = {0, 1, 0, -1};
     private static final int[] DY = {-1, 0, 1, 0};
     private static final int LIMIT = 1700;
+    private static final int EXTRA_KITCHEN_TILES = 96;
     enum Search { LOOKING, FOUND, FAILED }
 
     private final short[] queue = new short[LIMIT];
@@ -30,6 +31,13 @@ final class SupplyRoute {
     private BuildingDef admittedTarget;
     private boolean followedInside;
     IsoObject cupboard;
+    boolean preferKitchen;
+    private int fallbackEnd;
+
+    static boolean kitchen(IsoGridSquare square) {
+        var room = square.getRoom();
+        return room != null && room.getName() != null && room.getName().contains("kitchen");
+    }
 
     void begin(IsoGridSquare start) {
         if (++generation == 0) {
@@ -40,6 +48,8 @@ final class SupplyRoute {
         tail = 1;
         last = -1;
         cupboard = null;
+        preferKitchen = false;
+        fallbackEnd = -1;
         admittedTarget = null;
         followedInside = false;
         startingBuilding = start.getBuildingDef();
@@ -194,6 +204,7 @@ final class SupplyRoute {
         long deadline = System.nanoTime() + 150_000;
         for (int work = 0; work < 24 && head < tail; work++) {
             if (work > 0 && System.nanoTime() >= deadline) return Search.LOOKING;
+            if (head == fallbackEnd) return Search.FOUND;
             int tile = queue[head++];
             int x = originX + tile % WIDTH, y = originY + tile / WIDTH;
             var here = actor.getCell().getGridSquare(x, y, 0);
@@ -203,8 +214,16 @@ final class SupplyRoute {
             if (!outbound && atHome && entrance(here) && !protectedBuilding(building, player) && trace(tile))
                 return Search.FOUND;
             if (outbound && building != null && !atHome && eligibleTarget(building, player)) {
-                cupboard = besideCupboard(here);
-                if (cupboard != null && trace(tile)) return Search.FOUND;
+                boolean preferred = !preferKitchen || kitchen(here);
+                if (preferred || cupboard == null) {
+                    var candidate = besideCupboard(here);
+                    if (candidate != null && trace(tile)) {
+                        cupboard = candidate;
+                        if (preferred) return Search.FOUND;
+                        // Keep the first usable route while checking the next nearby squares.
+                        fallbackEnd = head + EXTRA_KITCHEN_TILES;
+                    }
+                }
             }
             for (int dir = 0; dir < 4 && tail < LIMIT; dir++) {
                 int nx = x + DX[dir], ny = y + DY[dir];
@@ -223,6 +242,7 @@ final class SupplyRoute {
                 queue[tail++] = (short)n;
             }
         }
-        return head == tail ? Search.FAILED : Search.LOOKING;
+        if (head < tail) return Search.LOOKING;
+        return cupboard != null ? Search.FOUND : Search.FAILED;
     }
 }

@@ -32,7 +32,7 @@ public final class SecurityGameProbe {
     private static IsoWindow window, guardWindow;
     private static Object run,job;
     private static KahluaTable home;
-    private static boolean began;
+    private static boolean began, sawMeal;
     private static int bagSize;
     private static IsoGridSquare entrance;
 
@@ -197,12 +197,18 @@ public final class SecurityGameProbe {
     public static int tick(IsoPlayer player) throws Exception {
         if(++ticks>800) throw new AssertionError("security job timed out");
         if(actor==null) {setup(player);return 0;}
+        if (field(run.getClass(),"mealSpot").get(run) != null) {
+            String phase = field(run.getClass(),"phase").get(run).toString();
+            if (phase.equals("EAT") || phase.equals("DRINK")) sawMeal = true;
+            check(field(job.getClass(),"window").get(job) == null, "security interrupted a meal");
+        }
         var work=(IsoWindow)field(job.getClass(),"window").get(job);
         if(work==null) {
             check(field(run.getClass(),"security").get(run)!=null,"job ended before finding a window");
             return 0;
         }
         if(!began) {
+            check(sawMeal,"expected to see resident eat or drink before window work");
             window=work; began=true;
             System.out.println("SECURITYPROBE native window "+work.getSquare().getX()+","+work.getSquare().getY());
         }

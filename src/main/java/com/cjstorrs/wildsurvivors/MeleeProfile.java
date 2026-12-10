@@ -1,11 +1,14 @@
 package com.cjstorrs.wildsurvivors;
 
 record MeleeProfile(int tier, float reachSquared, float recovery) {
+    static int tierForDamage(float maxDamage) {
+        return maxDamage < 0.8f ? 1 : maxDamage < 1.6f ? 2 : 3;
+    }
+
     static MeleeProfile fromStats(float maxDamage, float reach, float swingTime, float speed) {
-        int tier = maxDamage < 0.8f ? 1 : maxDamage < 1.6f ? 2 : 3;
         // A normal three-unit hammer swing keeps the original 1.5-second recovery.
         float recovery = Math.max(0.3f, 0.5f * swingTime / Math.max(0.1f, speed));
-        return new MeleeProfile(tier, reach * reach, recovery);
+        return new MeleeProfile(tierForDamage(maxDamage), reach * reach, recovery);
     }
 
     float damage(float roll) {

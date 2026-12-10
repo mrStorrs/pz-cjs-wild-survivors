@@ -151,7 +151,7 @@ final class HomeSecurity {
         if (!working) {
             var square = window.getSquare();
             actor.faceLocationF(square.getX() + (window.isNorth() ? .5f : 0), square.getY() + (window.isNorth() ? 0 : .5f));
-            actor.lootPose(true);
+            actor.actionPose("Loot");
             working = true;
             return true;
         }

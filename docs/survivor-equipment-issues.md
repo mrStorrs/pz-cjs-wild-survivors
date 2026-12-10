@@ -20,13 +20,17 @@ Leaving the area and using Continue preserve a resident’s health, appearance, 
 
 ## 3. Change clothing after simulated supply runs
 
-At home after a successful outing, try a 25% chance to replace one useful clothing item, capped at one change per three in-game days. Respect clothing slots, weather, and recognizable outfits. Interrupted runs earn no roll. Never inspect or remove world loot. Record completion once.
+After a resident finishes unpacking a successful supply run at home, they have a 25% chance to replace one worn garment. Each outing counts once, even if the roll fails. Interrupted runs give no roll. A successful change starts a 72-in-game-hour cooldown that carries through Continue.
 
-## 4. Upgrade weapons at home
+The resident tries ordinary trousers first, then shoes, then socks. A garment already in the preferred style and in full condition is skipped. For example, below 10 °C the resident prefers padded trousers, and in precipitation they prefer wellies if they reach the footwear slot. Uniform pieces such as firefighter trousers and army boots stay equipped. Replacements keep the original tint when the new garment supports it. The resident exchanges the item in their own inventory without taking world loot.
 
-Progress from melee to a Fletcher bow, then more rarely to a compatible suppressed Guns of Marz pistol. Track successful outings per resident and require time using the bow before firearm eligibility. Failed or repeated completion gives no progress. Equip at home with finite ammo. Persist progression without offscreen scans.
+## 4. Earn melee weapon tiers at home
 
-Deliver bows first. Verify aiming, misses, ammunition consumption, and switching to melee when crowded or empty. Deliver pistols after the bow milestone. Verify suppressor fit, magazine compatibility and the equipped weapon's configured sound. Recognition must never fire a shot. Hold fire when the player is between the survivor and the zombie.
+With supply-run completion enabled, each resident can earn one melee upgrade per successful return home. The starting tier comes from the held melee weapon’s maximum damage (see section 5). A tier 1 resident can equip a lead pipe from the third completed outing onward. A tier 2 resident can equip a machete from the twelfth completed outing onward, once 48 in-game hours have elapsed since enrollment. Existing residents enroll when first restored with an eligible melee weapon.
+
+The find is simulated without taking world loot, and the resident keeps the previous weapon in inventory. Unloaded residents earn no outing credit. Interrupted outings and duplicate completions give no upgrade. Tier 3 is the cap. Continue restores the saved weapon and earned tier together. If an equipment write fails, the previous snapshot remains usable and a later successful return can earn the upgrade again.
+
+Later equipment progression is tracked in [issue #14](https://github.com/mrStorrs/pz-cjs-wild-survivors/issues/14).
 
 ## 5. Melee damage against zombies
 
@@ -84,10 +88,18 @@ A calm, loaded resident can leave through their home entrance, walk to a nearby 
 
 Residents identify cupboards by their sprite properties and skip moved furniture and player-built storage. The action is simulated and leaves world loot untouched. Only unpacking back at home adds one to the resident’s saved outing count. A threat interrupts the trip and discards the pickup. After withdrawal and quiet recovery the resident can return empty. Unloading or using Continue during a trip also discards the unfinished outing.
 
+## 11. Food and drink at home
+
+Each resident keeps up to three food servings and three drink servings at home. Existing residents start with zero of each unless they already have supplies recorded. When either stock falls to one serving or less, the resident favors a nearby kitchen on the next supply run. If the search finds another usable cupboard first, the resident keeps it as a fallback.
+
+Unpacking replenishes whichever stock is lower. When both are equal, the outing count breaks the tie. A kitchen cupboard supplies two servings and another eligible cupboard supplies one, up to the storage limit. These supplies are recorded with the resident and leave world containers and player inventory untouched.
+
+After unpacking, the resident looks for a free adjacent tile in the same room to eat an apple or drink from a bottle. If there is no suitable tile, the supplies stay at home. Finishing the animation spends one serving. A threat, unloading the area or using Continue during the meal preserves the delivery and the unspent serving.
+
 ## 13. Securing the home after a supply run
 
-On a successful return, the resident gets one opportunity to secure the ground-floor entrance room of their established home. Safehouses, the building containing the player’s bed, and player-defined rooms or buildings are excluded. The resident closes an open, usable single exterior door if the player is clear of it, leaving the exit unlocked and unbarricaded.
+On a successful return, the resident gets one opportunity to secure the ground-floor entrance room of their established home. Safehouses, the player’s last indoor sleeping building or bed building, and player-defined rooms or buildings are excluded. The resident closes an open, usable single exterior door if the player is clear of it, leaving the exit unlocked and unbarricaded.
 
-The resident looks for one exterior window in the entrance room, checking one direction per decision and up to four tiles in each of the four directions. At the window, they can draw an existing open curtain. A completed outing has a 25% chance to supply one plank for an eligible closed window. The resident adds it to the inside without consuming world loot. Existing barricades, sheet ropes, moved windows or curtains, and a window someone is climbing through all prevent work there. The resident rechecks the route to the exit before modifying the window.
+The resident looks for one exterior window in the entrance room, checking one direction per decision and up to four tiles in each of the four directions. After their meal, the resident resumes security work. At the window, they can draw an existing open curtain. A completed outing has a 25% chance to supply one plank for an eligible closed window. The resident adds it to the inside without consuming world loot. Existing barricades, sheet ropes, moved windows or curtains, and a window someone is climbing through all prevent work there. The resident rechecks the route to the exit before modifying the window.
 
 The job expires on its 24th decision or ends earlier if combat interrupts or the resident unloads. Each completed outing is recorded once, so Continue cannot replay it. The door, curtain, and plank are native world objects. Zombies can damage the plank.

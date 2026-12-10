@@ -55,6 +55,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
     boolean present = true;
 
     final KahluaTable home;
+    int earnedMeleeTier;
     private boolean saveFailureReported;
 
     WildSurvivor(IsoGridSquare square, KahluaTable home, boolean female, boolean restore) {
@@ -89,6 +90,9 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             getWornItems().addItemsToItemContainer(getInventory());
             setPrimaryHandItem(getInventory().AddItem(StartingLoadout.weapon(Rand::Next)));
         }
+        earnedMeleeTier = home.rawget("earnedMeleeTier") instanceof Double saved ? saved.intValue() : equippedMeleeTier();
+        if (earnedMeleeTier > 0 && home.rawget("meleeEnrolledAt") == null)
+            home.rawset("meleeEnrolledAt", GameTime.getInstance().getWorldAgeHours());
         setShootable(true);
         setVariable("CombatSpeed", 1f);
         setVariable("WalkSpeed", 1f);
@@ -115,6 +119,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         setVariable("Weapon", type.getType());
         resetEquippedHandsModels();
     }
+
+    int equippedMeleeTier() { return melee == null ? 0 : melee.tier(); }
 
     @Override public void setSecondaryHandItem(InventoryItem item) {
         if (secondaryHandItem == item) return;
@@ -197,9 +203,16 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
 
     void walkTo(IsoGridSquare square) { destination = square; }
 
-    void lootPose(boolean performing) {
-        idlePose = performing ? "actions" : "idle";
-        if (performing) setVariable("PerformingAction", "Loot");
+    void actionPose(String action) {
+        idlePose = action != null ? "actions" : "idle";
+        String prop = "eat".equals(action) ? "Apple_Ground" : "drink".equals(action) ? "WaterBottle" : null;
+        if (!java.util.Objects.equals(overrideSecondaryHandModel, prop)) {
+            overrideSecondaryHandModel = prop;
+            resetEquippedHandsModels();
+        }
+        if ("eat".equals(action)) setVariable("FoodType", "EatSmall");
+        else clearVariable("FoodType");
+        if (action != null) setVariable("PerformingAction", action);
         else clearVariable("PerformingAction");
     }
 
