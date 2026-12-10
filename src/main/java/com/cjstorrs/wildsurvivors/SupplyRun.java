@@ -2,9 +2,12 @@ package com.cjstorrs.wildsurvivors;
 
 import zombie.GameTime;
 import zombie.characters.IsoPlayer;
+import zombie.iso.IsoDirections;
+import zombie.iso.IsoGridSquare;
 
 final class SupplyRun {
-    enum Phase { IDLE, HOME, OUT, RUMMAGE, BACK, UNPACK, INTERRUPTED, EMPTY }
+    enum Phase { IDLE, HOME, OUT, RUMMAGE, BACK, UNPACK, MEAL_SPOT, EAT, DRINK, INTERRUPTED, EMPTY }
+    private static final IsoDirections[] MEAL_DIRECTIONS = {IsoDirections.N, IsoDirections.E, IsoDirections.S, IsoDirections.W};
     private final WildSurvivor actor;
     private SupplyRoute route;
     private Phase phase = Phase.IDLE;
@@ -13,6 +16,8 @@ final class SupplyRun {
     private int stalled;
     private int actionChecks;
     private double nextAttempt;
+    private boolean kitchenDelivery;
+    private IsoGridSquare mealSpot;
 
     SupplyRun(WildSurvivor actor) {
         this.actor = actor;
@@ -23,13 +28,18 @@ final class SupplyRun {
     private static double hours() { return GameTime.getInstance().getWorldAgeHours(); }
 
     void unload() {
+        mealSpot = null;
         route = null;
         phase = Phase.IDLE;
     }
 
     void interrupt() {
         if (phase == Phase.IDLE || phase == Phase.INTERRUPTED) return;
-        actor.lootPose(false);
+        if (mealSpot != null) {
+            rest(4);
+            return;
+        }
+        actor.actionPose(null);
         phase = Phase.INTERRUPTED;
         planning = false;
         nextAttempt = 0;
@@ -39,12 +49,14 @@ final class SupplyRun {
     private void search(Phase next) {
         if (route == null) route = new SupplyRoute();
         route.begin(actor.getCurrentSquare());
+        if (next == Phase.OUT) route.preferKitchen = lowSupplies();
         phase = next;
         planning = true;
     }
 
     private void rest(double delay) {
-        actor.lootPose(false);
+        mealSpot = null;
+        actor.actionPose(null);
         actor.walkTo(null);
         phase = Phase.IDLE;
         nextAttempt = hours() + delay;
@@ -71,7 +83,7 @@ final class SupplyRun {
     private void act(Phase next) {
         phase = next;
         actionChecks = 5;
-        actor.lootPose(true);
+        actor.actionPose("Loot");
         if (next == Phase.RUMMAGE) {
             var sq = route.cupboard.getSquare();
             actor.faceLocationF(sq.getX()+0.5f, sq.getY()+0.5f);
@@ -79,8 +91,9 @@ final class SupplyRun {
     }
 
     private void finishAction() {
-        actor.lootPose(false);
+        actor.actionPose(null);
         if (phase == Phase.RUMMAGE) {
+            kitchenDelivery = SupplyRoute.kitchen(route.cupboard.getSquare());
             phase = Phase.BACK;
             route.reverse();
         } else {
@@ -93,10 +106,69 @@ final class SupplyRun {
         Object previous = actor.home.rawget("completedOutings");
         double delivered = previous instanceof Double n ? n : 0;
         actor.home.rawset("completedOutings", delivered + 1);
+        startMeal(delivered);
+    }
+
+    private void startMeal(double previousOutings) {
+        int food = balance("foodServings"), drink = balance("drinkServings");
+        if (food < 0 || drink < 0) return;
+        boolean bringFood = food < drink || (food == drink && (long)previousOutings % 2 == 0);
+        String supply = bringFood ? "foodServings" : "drinkServings";
+        int amount = kitchenDelivery ? 2 : 1;
+        actor.home.rawset(supply, (double)Math.min(3, (bringFood ? food : drink) + amount));
+
+        // Step clear of the entrance before stopping for a meal.
+        var here = actor.getCurrentSquare();
+        for (var direction : MEAL_DIRECTIONS) {
+            var spot = here.getAdjacentSquare(direction);
+            if (spot == null || spot.getBuildingDef() != here.getBuildingDef() || spot.getRoom() != here.getRoom()
+                    || !spot.isSolidFloor() || !spot.isFree(false) || !spot.getMovingObjects().isEmpty()
+                    || here.isDoorTo(spot) || here.testCollideAdjacent(actor, spot.getX()-here.getX(), spot.getY()-here.getY(), 0)) continue;
+            actor.walkTo(spot);
+            mealSpot = spot;
+            phase = Phase.MEAL_SPOT;
+            return;
+        }
+    }
+
+    private int balance(String key) {
+        Object value = actor.home.rawget(key);
+        if (value == null) return 0;
+        return value instanceof Double n && n >= 0 && n <= 3 && n == n.intValue() ? n.intValue() : -1;
+    }
+
+    private boolean lowSupplies() {
+        return balance("foodServings") <= 1 || balance("drinkServings") <= 1;
+    }
+
+    private void meal(IsoPlayer player) {
+        var here = actor.getCurrentSquare();
+        if (here != mealSpot || !SupplyRoute.home(here.getBuildingDef(), actor.homeX, actor.homeY)
+                || SupplyRoute.protectedBuilding(here.getBuildingDef(), player)) {
+            rest(4);
+            return;
+        }
+        if (phase == Phase.MEAL_SPOT) {
+            int food = balance("foodServings"), drink = balance("drinkServings");
+            if (food < 0 || drink < 0 || food + drink == 0) {
+                rest(4);
+                return;
+            }
+            boolean eat = food > 0 && (drink == 0 || ((Double)actor.home.rawget("completedOutings")).longValue() % 2 == 1);
+            phase = eat ? Phase.EAT : Phase.DRINK;
+            actor.actionPose(eat ? "eat" : "drink");
+            actionChecks = 6;
+        } else if (--actionChecks == 0) {
+            String serving = phase == Phase.EAT ? "foodServings" : "drinkServings";
+            int remaining = balance(serving);
+            if (remaining > 0) actor.home.rawset(serving, (double)(remaining - 1));
+            rest(4);
+        }
     }
 
     boolean calm(IsoPlayer player) {
-        if (actor.homeX == Integer.MIN_VALUE || actor.homeY == Integer.MIN_VALUE || player.getCurrentSquare() == null || hours() < nextAttempt) return false;
+        if (actor.homeX == Integer.MIN_VALUE || actor.homeY == Integer.MIN_VALUE || player.getCurrentSquare() == null) return false;
+        if ((phase == Phase.IDLE || phase == Phase.INTERRUPTED) && hours() < nextAttempt) return false;
         if (phase == Phase.IDLE) {
             search(Phase.HOME);
             actor.walkTo(null);
@@ -113,6 +185,10 @@ final class SupplyRun {
             return true;
         }
         stalled = 0;
+        if (mealSpot != null) {
+            meal(player);
+            return true;
+        }
         if (phase == Phase.RUMMAGE || phase == Phase.UNPACK) {
             if ((phase == Phase.RUMMAGE && !validCupboard(player))
                     || (phase == Phase.UNPACK && (!SupplyRoute.home(actor.getCurrentSquare().getBuildingDef(), actor.homeX, actor.homeY)

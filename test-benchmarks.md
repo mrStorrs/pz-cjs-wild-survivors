@@ -1,10 +1,11 @@
 | Command | Last Run | Recommended Timeout |
 | --- | --- | --- |
-| `bash build.sh` | 11 s | 30 s |
+| `bash build.sh` | 5.4 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/StartingLoadout.java tests/StartingLoadoutTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.StartingLoadoutTest` (temporary classes directory) | 1 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/MeleeProfile.java tests/MeleeProfileTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.MeleeProfileTest` (temporary classes directory) | 1 s | 30 s |
 | `javac -d "$classes" src/main/java/com/cjstorrs/wildsurvivors/ThreatAssessment.java tests/ThreatAssessmentTest.java && java -cp "$classes" com.cjstorrs.wildsurvivors.ThreatAssessmentTest` (temporary classes directory) | <1 s | 30 s |
 | Disposable Build 42.22.2 debug scenario with WildAudit and TerrainTrial (including JVM startup) | 83 s | 166 s |
+| Disposable Build 42.22.2 debug scenario with WildAudit and ResidentMealProbe, save and fresh-JVM Continue | 282 s | 564 s |
 
 The melee test simulates 100,000 normal-health zombies per tier with a fixed seed. It also checks that weapons in the same tier can have different reach and recovery times.
 
@@ -61,3 +62,11 @@ For timing, run `tests/SupplyRouteStress.lua` as the only scenario in a separate
 | 3 | 100 / 104 | 0.179 / 0.572 / 0.916 | 0.159 / 0.204 / 0.272 |
 
 Each decision examines up to 24 squares and checks a 150 µs deadline between squares. An individual native operation can exceed that budget.
+
+## Resident meal and pantry probe
+
+In the disposable WildAudit profile described above, compile `tests/ResidentMealGameProbe.java` together with `tests/SupplyRunGameProbe.java` and `tests/ResidentGameProbe.java`. Load `tests/ResidentMealProbe.lua` as the only debug scenario, using the same separate cache and JVM home for both launches.
+
+1. Start a fresh world. The probe compares two reachable cupboards with ample stock, low food and low drink. The probe positions an observer at home on the first two returns and checks the visible eating and drinking clips and the one-serving debit.
+2. On the third outing the probe saves during the meal, then introduces a zombie and checks that interruption leaves the delivery and both balances intact. Wait for `MEALPROBE SAVE PASS` and close the game.
+3. Copy the disposable profile’s `mods/default.txt` to its `Saves/Sandbox/<save>/mods.txt`. The scenario writes the save name to `Lua/meal-continue.txt`. Relaunch that profile in a fresh JVM. `MEALPROBE CONTINUE PASS` confirms the resident resumed idle with the recorded pre-debit balances.

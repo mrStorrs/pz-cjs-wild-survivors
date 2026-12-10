@@ -83,3 +83,11 @@ A resident already within grabbing distance can take a step that opens space wit
 A calm, loaded resident can leave through their home entrance, walk to a nearby building on the ground floor and face a fixed kitchen counter, overhead cupboard or medicine cabinet to rummage. An ordinary house or shop you have already visited remains eligible. Residents skip buildings you currently occupy, claimed safehouses, the building containing your bed and the last building where you slept indoors. Sleeping on the floor counts. That last building stays protected after you leave and across Continue. You can follow a resident inside after they enter and watch them rummage.
 
 Residents identify cupboards by their sprite properties and skip moved furniture and player-built storage. The action is simulated and leaves world loot untouched. Only unpacking back at home adds one to the resident’s saved outing count. A threat interrupts the trip and discards the pickup. After withdrawal and quiet recovery the resident can return empty. Unloading or using Continue during a trip also discards the unfinished outing.
+
+## 11. Food and drink at home
+
+Each resident keeps up to three food servings and three drink servings at home. Existing residents start with zero of each unless they already have supplies recorded. When either stock falls to one serving or less, the resident favors a nearby kitchen on the next supply run. If the search finds another usable cupboard first, the resident keeps it as a fallback.
+
+Unpacking replenishes whichever stock is lower. When both are equal, the outing count breaks the tie. A kitchen cupboard supplies two servings and another eligible cupboard supplies one, up to the storage limit. These supplies are recorded with the resident and leave world containers and player inventory untouched.
+
+After unpacking, the resident looks for a free adjacent tile in the same room to eat an apple or drink from a bottle. If there is no suitable tile, the supplies stay at home. Finishing the animation spends one serving. A threat, unloading the area or using Continue during the meal preserves the delivery and the unspent serving.
