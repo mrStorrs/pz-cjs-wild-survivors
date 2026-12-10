@@ -9,6 +9,7 @@ final class ThreatAssessment {
     private final float[] nearest = new float[8];
     private int count;
     private int occupied;
+    private int escapeMask;
     private int close;
     private boolean flank;
     private float bestTime;
@@ -19,6 +20,7 @@ final class ThreatAssessment {
         this.centerX = centerX;
         this.centerY = centerY;
         count = occupied = close = 0;
+        escapeMask = 255;
         flank = false;
         bestTime = Float.POSITIVE_INFINITY;
         Arrays.fill(nearest, 25f);
@@ -40,7 +42,10 @@ final class ThreatAssessment {
         for (int dir = 0; dir < 8; dir++) {
             float dx = x - centerX - DX[dir];
             float dy = y - centerY - DY[dir];
-            nearest[dir] = Math.min(nearest[dir], dx * dx + dy * dy);
+            float gap = dx * dx + dy * dy;
+            nearest[dir] = Math.min(nearest[dir], gap);
+            if ((gap < 1.44f || distance < 1.44f) && x*(centerX+DX[dir]) + y*(centerY+DY[dir]) > 0f)
+                escapeMask &= ~(1 << dir);
         }
         count++;
         float time = fast ? distance / 6.25f : distance;
@@ -48,6 +53,9 @@ final class ThreatAssessment {
         bestTime = time;
         return true;
     }
+
+    // An actor already in grab range can escape by widening every unsafe gap along the step.
+    boolean canFlee(int direction) { return (escapeMask & 1 << direction) != 0; }
 
     boolean crowded() { return close >= 2; }
 

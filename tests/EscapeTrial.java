@@ -40,6 +40,12 @@ public final class EscapeTrial {
                 if (!walkable(near) || !walkable(far) || !walkable(rear) || far.testCollideAdjacent(player,ax,ay,0)
                         || s.testCollideAdjacent(player,ax,ay,0)
                         || near.testCollideAdjacent(player,ax,ay,0) || blocked(s,far)) continue;
+                boolean frontage=true;
+                for (int d=1;d<=2;d++) for (int side=-1;side<=1;side++) {
+                    var lane=cell.getGridSquare(s.getX()+d*ax-side*ay,s.getY()+d*ay+side*ax,0);
+                    if (!walkable(lane) || blocked(s,lane)) frontage=false;
+                }
+                if (!frontage) continue;
                 for (int dx=-1;dx<=1;dx++) for (int dy=-1;dy<=1;dy++) {
                     if (ax*dx+ay*dy>0 || dx==0 && dy==0) continue;
                     var step=cell.getGridSquare(s.getX()+dx,s.getY()+dy,0);
@@ -57,8 +63,9 @@ public final class EscapeTrial {
 
     private static void add(int i) {
         var manager=VirtualZombieManager.instance;
-        int distance=i%2+2;
-        var s=actor.getCell().getGridSquare(actor.getXi()+zx*distance,actor.getYi()+zy*distance,0);
+        int distance=1+(i/3)%2;
+        int side=i%3-1;
+        var s=actor.getCell().getGridSquare((int)startX+zx*distance-zy*side,(int)startY+zy*distance+zx*side,0);
         manager.choices.clear();
         manager.choices.add(s);
         var z=manager.createRealZombieAlways(IsoDirections.W,false);

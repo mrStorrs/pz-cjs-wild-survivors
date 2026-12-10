@@ -348,7 +348,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
             int dir = (awayDir + (n%2==0 ? -n/2 : (n+1)/2)) & 7;
             int dx = ThreatAssessment.DX[dir], dy = ThreatAssessment.DY[dir];
             float clearance = threats.clearance(dir);
-            if (clearance < 1.44f) continue;
+            if (!threats.canFlee(dir)) continue;
             float unit = dx*dy == 0 ? 1f : .7071f;
             float score = unit*(dx*awayX+dy*awayY)/length*4f + Math.min(9f,clearance)*.2f
                     + unit*(dx*escapeDX+dy*escapeDY)*.3f;
