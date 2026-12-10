@@ -97,7 +97,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         setVariable("CombatSpeed", 1f);
         setVariable("WalkSpeed", 1f);
         setSceneCulled(false);
-        animate("idle");
+        if (restore) supplyRun.resumeSleep(square);
+        animate(idlePose);
     }
 
     @Override public void setPrimaryHandItem(InventoryItem item) {
@@ -199,12 +200,14 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         removeFromSquare();
     }
 
+    boolean pursued() { return pursuerCount > 0 || breakingContact(); }
+
     boolean walkingToSquare() { return destination != null; }
 
     void walkTo(IsoGridSquare square) { destination = square; }
 
     void actionPose(String action) {
-        idlePose = action != null ? "actions" : "idle";
+        idlePose = "sleep".equals(action) ? "onbed" : action != null ? "actions" : "idle";
         String prop = "eat".equals(action) ? "Apple_Ground" : "drink".equals(action) ? "WaterBottle" : null;
         if (!java.util.Objects.equals(overrideSecondaryHandModel, prop)) {
             overrideSecondaryHandModel = prop;
@@ -240,15 +243,21 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
                 IsoGridSquare square = getCell().getGridSquare(getXi() + x, getYi() + y, getZi());
                 if (square == null) continue;
                 var occupants = square.getMovingObjects();
-                boolean visible = false;
+                boolean visible = false, blocked = false;
                 for (int i = 0; i < Math.min(occupants.size(), 6); i++) {
                     if (!(occupants.get(i) instanceof IsoZombie z) || z.isDead() || z.isReanimatedForGrappleOnly()) continue;
+                    if (isAsleep()) supplyRun.wakeForPounding(z);
+                    if (blocked) continue;
                     float dx = z.getX() - getX(), dy = z.getY() - getY();
                     if (dx*dx + dy*dy >= 16f || !ThreatAssessment.approaching(dx, dy,
                             z.getX()-z.getLastX(), z.getY()-z.getLastY(), z.getTarget() == this)) continue;
                     if (!visible) {
                         var sight = LosUtil.lineClear(getCell(), getXi(), getYi(), getZi(), square.getX(), square.getY(), getZi(), false);
-                        if (sight != LosUtil.TestResults.Clear && sight != LosUtil.TestResults.ClearThroughOpenDoor) break;
+                        if (sight != LosUtil.TestResults.Clear && sight != LosUtil.TestResults.ClearThroughOpenDoor) {
+                            if (!isAsleep()) break;
+                            blocked = true;
+                            continue;
+                        }
                         visible = true;
                     }
                     if (z.getTarget() == this) {
@@ -554,7 +563,8 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         prunePursuers(false);
         if (aggressor != null && (aggressor.isDead() || aggressor.getZi() != getZi() || DistToSquared(aggressor) > 100)) aggressor = null;
         IsoGameCharacter target = aggressor != null ? aggressor : assessThreats();
-        if (target != null || breakingContact()) supplyRun.interrupt();
+        if (target != null || breakingContact() || pursuerCount > 0 && supplyRun.retiring()) supplyRun.interrupt();
+        if (isOnBed() && !isAsleep() && !supplyRun.getUp()) return;
         if (aggressor == null && (breakingContact() || response == ThreatAssessment.Response.WITHDRAW)) {
             if (crossing != null) finishCrossing();
             escape((IsoZombie) target);
@@ -563,7 +573,7 @@ public final class WildSurvivor extends IsoLivingCharacter implements IHumanVisu
         sprintThrough = null;
         sprinting = false;
         if (crossing != null && continueCrossing()) return;
-        if (!recognizedPlayer && target == null && seesPlayer(player)) {
+        if (!isAsleep() && !recognizedPlayer && target == null && seesPlayer(player)) {
             // Three sightings on the existing decision timer span about one second.
             if (++clearSightSamples < 3) {
                 faceLocationF(player.getX(), player.getY());

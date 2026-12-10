@@ -7,6 +7,7 @@
 | Disposable Build 42.22.2 debug scenario with WildAudit and TerrainTrial (including JVM startup) | 83 s | 166 s |
 | `javac --release 17 -cp 42.22/media/java/cjsWildSurvivors.jar -d "$classes" tests/OutingMeleeTest.java && "$game/jre64/bin/java" -cp "$classes:42.22/media/java/cjsWildSurvivors.jar:$game/projectzomboid.jar" com.cjstorrs.wildsurvivors.OutingMeleeTest` | 1.2 s | 30 s |
 | Disposable Build 42.22.2 debug scenario with WildAudit and ResidentMealProbe, save and fresh-JVM Continue | 282 s | 564 s |
+| Disposable Build 42.22.2 debug scenario with WildAudit and ResidentSleepProbe, save and fresh-JVM Continue | 234 s | 468 s |
 
 The melee test simulates 100,000 normal-health zombies per tier with a fixed seed. It also checks that weapons in the same tier can have different reach and recovery times.
 
@@ -94,3 +95,11 @@ Compile `tests/SecurityGameProbe.java` into the separate WildAudit test JAR and 
 
 1. Launch the profile and wait for `WILDPROBE SAVE PASS`. The fixture invokes outing completion at a real entrance, checks protection for the player’s home, moved windows, existing defenses, and a vehicle blocking the sole exit, then verifies the unlocked exit, drawn curtain, and single plank. A native zombie thump must damage the plank. The `SECURITYPROBE native zombie damaged board` line reports the damage and per-decision CPU sample count, p95, and maximum in nanoseconds.
 2. Close the game and relaunch the same profile in a fresh JVM with both mods enabled for the saved world. Keep `Lua/security-continue.txt` so the scenario continues that save. `WILDPROBE CONTINUE PASS` confirms the curtain stayed drawn, the damaged plank retained its health, and restoring the resident did not start another job for the same outing.
+
+## Resident sleep probe
+
+Compile `tests/ResidentSleepGameProbe.java`, `tests/SupplyRunGameProbe.java`, and `tests/ResidentGameProbe.java` into WildAudit. Load `tests/ResidentSleepProbe.lua` as the only scenario in a disposable profile. After `SLEEPPROBE SAVE PASS`, close the game and copy the profile’s `mods/default.txt` to its `Saves/Sandbox/<save>/mods.txt`. Keep `Lua/sleep-continue.txt` and relaunch the profile in a fresh JVM. Look for `SLEEPPROBE CONTINUE PASS`.
+
+The save phase took 174 seconds and covered the evening meal, a closed entrance, an interrupted bedtime, and returning after the wake time. The final Continue run took 60 seconds and checked the restored sleeper, a quiet zombie, window pounding, a blocked bedside exit, and the couch pose.
+
+A separate run with two residents and 48 additional zombies measured thread CPU time for whole native resident updates. At normal speed, p99 was 0.189 ms over 724 samples (control without resident sleep, 0.152 ms). At accelerated speed, p99 was 0.172 ms over 1,744 samples (control, 0.126 ms).
